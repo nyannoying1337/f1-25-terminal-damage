@@ -7,7 +7,7 @@ mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA 
 ## New in 0.77
 
 - **The damage panel is part of the game's HUD now**, in two looks: the game's own and Project Halo's. It names the broken part and shows in colour how bad it is. Move and resize it in the game's HUD customisation (see The HUD).
-- **Random failures are spread out.** None in the first 90 seconds, then evenly over the race, and never two AI cars at once.
+- **Random failures at a random moment.** As many as in the real season you pick, but never in the first 90 seconds, then evenly over the race. Every race and every restart rolls again.
 - **Works together with Contact Physics:** its suspension damage shows on the panel.
 
 ## New in 0.76

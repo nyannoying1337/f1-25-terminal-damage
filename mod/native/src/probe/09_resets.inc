@@ -89,6 +89,7 @@ void reset_race_faults()
     shown_power_cuts = false;
     power_speed_wanted = false;
     player_has_moved = false;
+    stand_first_until = 0;  // only a restart sets it, after this reset
     gearbox_decline = {};
     decline_shift_scale = 0.0f;
     rear_brake_loss_target = 0.0f;

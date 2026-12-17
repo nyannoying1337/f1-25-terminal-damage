@@ -12,29 +12,34 @@ double uniform01()
     return double(rng() >> 11) * (1.0 / 9007199254740992.0);
 }
 
+// This race, or what is left of it when it was loaded part way.
+fm::Schedule race_schedule()
+{
+    int laps = race_total_laps();
+    return fm::Schedule(laps > 0 ? std::max(1, laps - (gp_clock < 120.0 ? std::max(0, game_lap()) : 0)) : 0);
+}
+
 void gp_plan_realistic()
 {
     const fm::Season &season = fm::season_of(failure_era);
     double u = uniform01();
     double scale = team_scale(season, player_vehicle.load());  // your team's rate against the season's average (1: unknown)
     player_plan_epoch = team_epoch.load();
-    double in = fm::quiet_left(gp_clock) + fm::seconds_until_failure(season, u > 0 ? u : 1e-12, scale);
+    const fm::Schedule race = race_schedule();
+    gp_at = race.next(gp_clock, fm::seconds_until_failure(season, u > 0 ? u : 1e-12, scale));
     gp_warn = {};
     gp_warn.outcome = fm::pick_outcome(fm::era_of(season), uniform01());
     fm::Warning w = fm::warning_of(gp_warn.outcome);
-    double lead = 0;
     if (uniform01() < w.chance) {
-        lead = w.min_lead_s + uniform01() * (w.max_lead_s - w.min_lead_s);
-        gp_warn.warn_at = gp_clock + in;  // the trouble starts with its warning signs
+        double lead = w.min_lead_s + uniform01() * (w.max_lead_s - w.min_lead_s);
+        gp_warn.warn_at = fm::signs_start(gp_clock, gp_at, lead, uniform01(), race);
     }
-    in += lead;
-    gp_at = gp_clock + in;
     // Logged as minutes of driving: a full Grand Prix is about 90, so most sessions end before.
     swofty::log("[td-probe] gp failures (%.*s %s, %.1f %% per Grand Prix, your team x%.2f = %.1f %%): %s would fail after "
-                "%.0f more minutes of driving, %s",
+                "%.0f more minutes of driving (this race: about %.0f), %s",
                 int(season.id.size()), season.id.data(), fm::era_of(season).name, season.race_chance * 100.0,
-                scale, std::fmin(0.95, season.race_chance * scale) * 100.0, fm::outcome_name(gp_warn.outcome), in / 60.0,
-                lead > 0 ? "with warning signs before" : "without warning");
+                scale, std::fmin(0.95, season.race_chance * scale) * 100.0, fm::outcome_name(gp_warn.outcome), (gp_at - gp_clock) / 60.0,
+                race.length / 60.0, gp_warn.warn_at < 1e17 ? "with warning signs before" : "without warning");
 }
 
 // AI cars: each car fails with the season's rate on the same drive clock (a full Grand Prix is about 90 minutes of
@@ -89,9 +94,9 @@ void gp_ai_failure_tick()
         uint32_t present = 0;
         std::array<double, 32> tf = team_factors_now(season, &matched, &present);
         int planned = 0, cars = 0;
+        const fm::Schedule race = race_schedule();
         for (int v = 0; v < 32; ++v) {
-            ai_fail_at[v] = gp_clock + fm::quiet_left(gp_clock) +
-                            fm::seconds_until_failure(season, std::max(uniform01(), 1e-12), tf[v]);
+            ai_fail_at[v] = race.next(gp_clock, fm::seconds_until_failure(season, std::max(uniform01(), 1e-12), tf[v]));
             ai_fail_part[v] = fm::pick_outcome(pu, uniform01());
             if (present && !(present & (1u << v)))
                 continue;  // no car in this slot
@@ -104,12 +109,16 @@ void gp_ai_failure_tick()
             if (v != player_vehicle.load() && v >= 0 && v < 32 && n < 32)
                 real[n++] = &ai_fail_at[v];
         });
-        fm::space_out(real, n);
-        for (int i = 0; i < n; ++i)
+        fm::space_out(real, n, race, gp_clock);
+        int here = 0;
+        for (int i = 0; i < n; ++i) {
             planned += *real[i] < gp_clock + fm::gp_minutes * 60.0;
+            here += *real[i] < race.length;
+        }
         ai_plan_epoch = team_epoch.load();
         swofty::log("[td-probe] gp failures: AI cars use the %.*s rate by team, %d of %d cars would fail within a full "
-                    "race distance", int(season.id.size()), season.id.data(), planned, cars);
+                    "race distance, %d in this race (about %.0f minutes)", int(season.id.size()), season.id.data(),
+                    planned, cars, here, race.length / 60.0);
         if (present)
             swofty::log("[td-probe] gp failures: team rates for %.*s (%d of %d cars with a known team): %s",
                         int(season.id.size()), season.id.data(), matched, cars, team_rates_text(season).c_str());
@@ -156,13 +165,12 @@ void gp_fault_tick()
     if (gp_fault_at < 0) {
         const fm::Season &season = fm::season_of(failure_era);
         const fm::FaultEra &fe = fm::fault_era_of(season);
-        double in = fm::quiet_left(gp_clock) + fm::seconds_until_fault(season, std::max(uniform01(), 1e-12),
-                                                                       team_scale(season, player_vehicle.load()));
+        gp_fault_at = race_schedule().next(gp_clock, fm::seconds_until_fault(season, std::max(uniform01(), 1e-12),
+                                                                             team_scale(season, player_vehicle.load())));
         fault_plan_epoch = team_epoch.load();
-        gp_fault_at = gp_clock + in;
         gp_fault_type_rolled = fm::pick_fault(fe, uniform01());
         swofty::log("[td-probe] gp failures: partial failure (%.1f %% per Grand Prix): %s after %.0f more minutes",
-                    fm::fault_race_chance(season) * 100.0, fm::fault_name(gp_fault_type_rolled), in / 60.0);
+                    fm::fault_race_chance(season) * 100.0, fm::fault_name(gp_fault_type_rolled), (gp_fault_at - gp_clock) / 60.0);
     }
     if (gp_fault_at >= 1e17 || gp_clock < gp_fault_at)
         return;

@@ -152,6 +152,7 @@ void on_frame(double dt, void *)
         pit_lane_watch_tick(GetTickCount64());
         if (race_restart_pending.exchange(false)) {
             reset_race_faults();
+            stand_first_until = GetTickCount64() + 60000;
             swofty::log("[td-probe] restart: the last race's failures, faults and plans are cleared");
         }
         red_flag_toast_tick();

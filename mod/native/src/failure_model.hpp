@@ -92,23 +92,63 @@ inline double seconds_until_failure(const Season &e, double u, double scale = 1.
     return -std::log(u) / h;
 }
 
-// Where the trouble starts (0.77.0). The first quiet_start_s of driving, about the opening lap, stay free of failures,
-// warning signs and partial faults. After that the moment a part starts to go wrong is spread evenly: with warning
-// signs that is their start, and the part fails at their end. Before, the failure was spread evenly and the signs were
-// counted back from it; those that would have begun before the start all came 20 s into the race (a 2026 car in an
-// 8-minute race: 39 % of everything in the first fifth of it, 25 % at that one moment).
+// When it happens (0.77.1). Whether a part fails in a race comes from the season's rate alone (seconds_until_failure over
+// the race's length); only the moment moves. The race's times are squeezed together behind a quiet start, about the
+// opening lap: a failure inside the race stays inside it, so as many cars fail as the season says. 0.77.0 moved every
+// time back by the quiet start instead, which lost failures past the end of short races. Before 0.77.0 the warning signs
+// that would have begun before the start all came 20 s into the race (a 2026 car in an 8-minute race: 39 % of everything
+// in the first fifth of it, 25 % at that one moment).
 inline constexpr double quiet_start_s = 90.0;
-inline double quiet_left(double clock) { return std::fmax(0.0, quiet_start_s - clock); }
+inline constexpr double lap_s = 90.0;  // a lap is about this long
+struct Schedule {
+    double length = gp_minutes * 60.0;  // seconds of driving in this race
+    double quiet = quiet_start_s;
 
-// Two AI failures at least this far apart (seconds of driving): the later one moves back. at[0..n) are the times of
-// the cars in the race; 1e17 and more is never.
+    explicit Schedule(int laps = 0)  // 0: not known, a full Grand Prix
+    {
+        if (laps > 0)
+            length = laps * lap_s;
+        quiet = std::fmin(quiet_start_s, length * 0.5);
+    }
+    // A time of the season's rate, as the moment in this race.
+    double moment(double t) const { return t < length ? quiet + t * (length - quiet) / length : t; }
+    double rate_time(double at) const
+    {
+        return at <= quiet ? 0.0 : at < length ? (at - quiet) * length / (length - quiet) : at;
+    }
+    // The moment of something that comes `in` seconds of the rate from now (clock: the driving so far).
+    double next(double clock, double in) const { return in >= 1e17 ? 1e18 : moment(rate_time(clock) + in); }
+};
+
+// The start of the warning signs of a failure at `at`: `lead` before it, or where a short race leaves no room for that,
+// somewhere (u: random) in the second half between the quiet start and the failure, so they do not all start together.
+// 1e18: too little time left for signs, the part fails without.
+inline constexpr double min_signs_s = 10.0;
+inline double signs_start(double clock, double at, double lead, double u, const Schedule &s)
+{
+    double from = std::fmax(clock, s.quiet);
+    double start = std::fmax(at - lead, from + (0.6 + 0.35 * u) * (at - from));
+    return at - start >= min_signs_s ? start : 1e18;
+}
+
+// Two AI failures of this race at least this far apart (seconds of driving), less where the race has no room: the later
+// one moves back, or the earlier ones forward at the end of the race, so none is lost. at[0..n) are the times of the
+// cars in the race; 1e17 and more is never.
 inline constexpr double ai_gap_s = 150.0;
-inline void space_out(double **at, int n)
+inline void space_out(double **at, int n, const Schedule &s = Schedule(), double clock = 0)
 {
     std::sort(at, at + n, [](const double *a, const double *b) { return *a < *b; });
-    for (int i = 1; i < n; ++i)
-        if (*at[i] < 1e17)
-            *at[i] = std::fmax(*at[i], *at[i - 1] + ai_gap_s);
+    int m = 0;
+    while (m < n && *at[m] < s.length)
+        ++m;
+    if (m < 2)
+        return;
+    double last = s.length * 0.98, from = std::fmax(clock, s.quiet);
+    double gap = std::fmin(ai_gap_s, std::fmax(0.0, last - from) / m);
+    for (int i = 1; i < m; ++i)
+        *at[i] = std::fmax(*at[i], *at[i - 1] + gap);
+    for (int i = m - 1; i >= 0; --i)
+        *at[i] = std::fmin(*at[i], last - (m - 1 - i) * gap);
 }
 
 // Pick the failing part for a uniform random number u in [0, 1).

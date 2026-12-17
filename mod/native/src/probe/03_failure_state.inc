@@ -168,6 +168,8 @@ std::atomic<bool> power_speed_wanted{false}; // the battery derate needs the spe
 // that same session (log 2026-11-06 08:45, context still qualifying_1): the failure clocks ran in the menu, a brake
 // failure was planned and its warning signs shown there (Nick, 2026-11-08 03:25 Suzuka). They start once the car moves.
 std::atomic<bool> player_has_moved{false};
+// After a restart the speed is still the old race's for a moment: first the car has to stand (until this tick count).
+uint64_t stand_first_until = 0;
 constexpr int moved_kmh = 10;
 // Share of the last minute the player ran at full throttle (game thread): lift and coast lowers it.
 std::atomic<float> full_throttle_share{0.65f};

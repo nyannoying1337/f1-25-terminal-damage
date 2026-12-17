@@ -225,8 +225,14 @@ void gp_failure_tick(double dt)
     // Standing since the session (or the race) began: the Career weekend menu, not driving yet. An unknown speed (-1)
     // does not hold the clocks.
     if (!player_has_moved) {
-        if (int kmh = player_speed(); kmh >= 0 && kmh < moved_kmh)
+        const int kmh = player_speed();
+        if (kmh >= 0 && kmh < moved_kmh) {
+            stand_first_until = 0;
             return;
+        }
+        if (GetTickCount64() < stand_first_until)
+            return;  // also while the restart loads and no speed is known
+        stand_first_until = 0;
         player_has_moved = true;
         swofty::log("[td-probe] gp failures: your car is moving, the failure clocks run");
     }

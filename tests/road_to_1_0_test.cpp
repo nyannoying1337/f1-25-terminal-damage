@@ -1420,6 +1420,25 @@ int main()
         assert(gp_clock > clock);  // once moved, standing on the grid or after a spin counts again
         reset_race_faults();
         assert(!player_has_moved);  // the next race waits for the car again
+        stand_first_until = GetTickCount64() + 60000;  // a restart: the speed is still the old race's
+        at(200);
+        gp_failure_tick(1.0);
+        assert(!player_has_moved && gp_clock == 0);
+        game_speed_ms = 0;
+        gp_failure_tick(1.0);
+        assert(!player_has_moved && gp_clock == 0);  // the restart loads: no speed known
+        at(0);
+        gp_failure_tick(1.0);
+        assert(!player_has_moved && stand_first_until == 0);
+        at(40);
+        gp_failure_tick(1.0);
+        assert(player_has_moved && gp_clock > 0);  // the restarted race moves off
+        reset_race_faults();
+        stand_first_until = 1;  // never seen standing: after the time the clocks run anyway
+        at(200);
+        gp_failure_tick(1.0);
+        assert(player_has_moved);
+        reset_race_faults();
         game_speed_ms = 0;
         gp_failure_tick(1.0);
         assert(player_has_moved);  // no speed known: the clocks are not held

@@ -1,3 +1,16 @@
+# Terminal Damage 0.77.1 beta
+
+## Changed
+
+- **Random failures: the real rate, at a random moment.** How many cars fail comes from the real season you picked, as before. When they fail is now fitted to the length of your race: never in the first 90 seconds (in a one-lap race, never in its first half), then anywhere up to the finish with the same chance. 0.77.0 already kept the start quiet, but short races lost some failures to that.
+- **Rolled again every time.** Every race and every restart from the pause menu gets its own new roll. After a red flag the race goes on with the roll it had.
+- **Warning signs in short races** no longer all begin at the same moment.
+- **Two AI cars** still fail at least two and a half minutes apart. Only a race too short for that puts them closer together, so that no failure is lost.
+
+## Fixed
+
+- **Restart from the pause menu.** The quiet first 90 seconds count from driving off now, not from the loading screen.
+
 # Terminal Damage 0.77.0 beta
 
 ## Changed

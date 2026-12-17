@@ -63,7 +63,7 @@
 #pragma clang diagnostic pop
 
 // The addon's version for the log line at load; tests/manifest_presets_test.cpp checks it against swofty.json.
-constexpr const char *addon_version = "0.77.0";
+constexpr const char *addon_version = "0.77.1";
 
 SWOFTY_SETTING(bool, keep_control, true);
 SWOFTY_SETTING(bool, rnd_reliability, true);  // 0.75.6: a team's finished Durability R&D lowers its failure rate (Career)

@@ -173,37 +173,75 @@ int main()
         assert(gp_at >= fm::quiet_start_s);
         if (gp_warn.warn_at < 1e17) {
             assert(gp_warn.warn_at >= fm::quiet_start_s);
-            assert(gp_at - gp_warn.warn_at >= w.min_lead_s - 1e-6 && gp_at - gp_warn.warn_at <= w.max_lead_s + 1e-6);
+            assert(gp_at - gp_warn.warn_at >= fm::min_signs_s && gp_at - gp_warn.warn_at <= w.max_lead_s + 1e-6);
         }
         assert(gp_warn.outcome != fm::suspension || gp_warn.warn_at >= 1e17);
     }
 
-    // ---- When it starts (0.77.0): nothing in the opening lap, then even. An 8-minute race in fifths of its time after
-    // the quiet start, counting what the driver notices first (the warning signs, else the failure) ----
-    {
-        int fifth[5]{}, n = 0;
-        for (int i = 0; i < 400000; ++i) {
+    // ---- When it happens (0.77.1): as many failures as the season's rate gives for the race's length, none in the
+    // opening lap, and even after that. Each plan is a new roll, as for every race and every restart ----
+    for (int laps : {3, 5, 15, 57}) {
+        session_laps = laps;
+        const fm::Schedule race(laps);
+        const fm::Season &season = fm::season_of(failure_era);
+        const double expected = 1.0 - std::exp(-fm::hazard_per_second(season) * (race.length - 20));
+        const int rolls = 400000;
+        int fifth[5]{}, fails = 0, signs = 0, first_half = 0;
+        for (int i = 0; i < rolls; ++i) {
             gp_clock = 20;
             gp_at = -1;
             gp_plan_realistic();
-            double at = gp_warn.warn_at < 1e17 ? gp_warn.warn_at : gp_at;
-            assert(at >= fm::quiet_start_s);
-            if (at < 480) {
-                ++fifth[std::min(4, int((at - fm::quiet_start_s) / (480 - fm::quiet_start_s) * 5))];
-                ++n;
+            assert(gp_at >= race.quiet && (gp_warn.warn_at >= 1e17 || gp_warn.warn_at >= race.quiet));
+            if (gp_at >= race.length)
+                continue;
+            ++fails;
+            ++fifth[std::min(4, int((gp_at - race.quiet) / (race.length - race.quiet) * 5))];
+            if (gp_warn.warn_at < 1e17) {
+                ++signs;
+                first_half += gp_warn.warn_at < race.quiet + (race.length - race.quiet) / 2;
             }
         }
-        assert(n > 500);
+        // a clock of 20 s is inside the quiet start: the whole race's rate counts
+        const double full = 1.0 - std::exp(-fm::hazard_per_second(season) * race.length);
+        assert(full > expected && std::abs(fails - full * rolls) < 5.0 * std::sqrt(full * rolls));
         for (int f : fifth)
-            assert(std::abs(f - n / 5.0) < 5.0 * std::sqrt(n / 5.0));
+            assert(std::abs(f - fails / 5.0) < 5.0 * std::sqrt(fails / 5.0) + 0.04 * fails);  // the rate falls a little over a long race
+        assert(signs > fails / 10 && first_half < 0.80 * signs);
+    }
+    // Two races in a row, or a race and its restart, do not repeat the plan.
+    {
+        session_laps = 5;
+        double at[2];
+        for (double &x : at) {
+            reset_race_faults();
+            assert(gp_at == -1 && !ai_failures_rolled && gp_fault_at == -1);
+            gp_clock = 20;
+            gp_plan_realistic();
+            x = gp_at;
+        }
+        assert(at[0] != at[1]);
         gp_fault_at = -1;
         gp_fault_tick();
         assert(gp_fault_at >= fm::quiet_start_s);
-        gp_fault_at = -1;
-        // AI cars: never two within ai_gap_s, each car keeps its place in the order, "never" stays never.
+        reset_race_faults();
+        session_laps = 0;
+    }
+    // A moment and its place in the rate belong together, so a plan made again part way keeps the rate.
+    for (int laps : {1, 2, 5, 57, 0}) {
+        const fm::Schedule s(laps);
+        for (double x : {1.0, 50.0, s.length * 0.5, s.length * 0.99, s.length * 2})
+            assert(close_to(s.rate_time(s.moment(x)), x, 1e-6) && s.moment(x) >= s.quiet);
+        assert(s.next(0, 1e18) >= 1e17 && s.quiet < s.length);
+    }
+    // AI cars: at least ai_gap_s apart, each keeps its place in the order, "never" stays never, and none is lost.
+    {
         double t[5] = {700, 100, 110, 1e18, 260}, *p[5] = {&t[0], &t[1], &t[2], &t[3], &t[4]};
         fm::space_out(p, 5);
         assert(t[1] == 100 && t[2] == 250 && t[4] == 400 && t[0] == 700 && t[3] == 1e18);
+        const fm::Schedule s(5);  // 450 s
+        double u[4] = {430, 440, 445, 600}, *q[4] = {&u[0], &u[1], &u[2], &u[3]};
+        fm::space_out(q, 4, s);
+        assert(u[0] >= s.quiet && u[2] < s.length && u[1] - u[0] > 100 && u[2] - u[1] > 100 && u[3] == 600);
     }
 
     // ---- Partial failures: shares add up, the V8 era has no ERS modes, durations make sense ----
