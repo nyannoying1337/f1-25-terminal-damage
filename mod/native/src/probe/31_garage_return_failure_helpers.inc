@@ -25,7 +25,7 @@ bool send_ai_car_to_garage(uint8_t vehicle)
     uintptr_t sys = pit_lane_system.load();
     if (!sys || !orig_set_vehicle_status || vehicle >= 32 || int(vehicle) == player_vehicle.load())
         return false;
-    orig_set_vehicle_status(reinterpret_cast<void *>(sys), uint64_t(vehicle), 9);
+    pass_pit_status(reinterpret_cast<void *>(sys), uint64_t(vehicle), 9);
     return true;
 }
 
@@ -72,8 +72,8 @@ void return_to_garage()
                 player_pit.load(), garage_withdrawn.load() ? ", it stopped on track: withdrawn for this session (FIA "
                                                              "B1.8.9), a new part does not bring it back" : "");
     if (player_pit.load() != 9) {
-        garage_teleport = true;  // the InGarage message arrives inside this call
-        orig_set_vehicle_status(reinterpret_cast<void *>(sys), uint64_t(vehicle), 9);
+        garage_teleport = true;  // pit_state_changed(9) comes inside this call
+        pass_pit_status(reinterpret_cast<void *>(sys), uint64_t(vehicle), 9);
         garage_teleport = false;
         post_crew_event(5);
     }

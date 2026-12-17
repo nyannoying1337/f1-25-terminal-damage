@@ -47,7 +47,7 @@ int main(){
  observed_pit_state[12]=2;session=5;apply_pit_clearance(instance);assert(pit_models.empty());
  session=15;option=false;apply_pit_clearance(instance);assert(pit_models.empty());option=true;
  // Double stack: do not release crew-ready while teammate occupies the shared box.
- uint8_t lane[0x50]{},manager[0xc00]{},pitting[0x110]{};
+ uint8_t lane[0x310]{},manager[0xc00]{},pitting[0x110]{};
  put(lane+0x48,reinterpret_cast<uintptr_t>(manager));put(manager+0x938+7*16,reinterpret_cast<uintptr_t>(pitting));
  pit_lane_system=reinterpret_cast<uintptr_t>(lane);player_pit=3;pushing=true;prepare_at_box=true;
  observed_pit_state[12]=5;apply_pit_clearance(instance);release_retirement_box_entry();assert(pitting[0x104]==0);
@@ -56,6 +56,24 @@ int main(){
  option=false;pitting[0x104]=0;assert(release_retirement_box_entry()&&pitting[0x104]==1);
  observed_pit_state[12]=5;pitting[0x104]=0;assert(!release_retirement_box_entry()&&pitting[0x104]==0);
  option=true;observed_pit_state[12]=2;
+ // 0.76.5: a race without the garage crew (the default). Entering the pit lane must open the box (the car stood in front
+ // of it for good), and in the box the car retires without a push.
+ {
+  static int entry_vt,crew_vt;static unsigned posted;posted=0;pit_entry_vtable=&entry_vt;crew_event_vtable=&crew_vt;restart_cleanup_available=true;
+  using bus_fn=uint64_t(*)(void *,void *);bus_fn bus=nullptr,*next=nullptr;
+  for(auto *n=swofty::detail::mixins;n;n=n->next)if(n->m.target&&!strcmp(n->m.target,"Ne_Post_BusMessage")){bus=reinterpret_cast<bus_fn>(n->m.handler);next=reinterpret_cast<bus_fn *>(n->m.orig);}
+  assert(bus&&next);auto *old_bus=*next;*next=+[](void *,void *)->uint64_t{++posted;return 5;};
+  pushing=false;prepare_at_box=false;retire_in=-1;uint8_t message[0x40]{};put(message,reinterpret_cast<uintptr_t>(&entry_vt));message[0x10]=7;
+  assert(!spawn_crew&&!practice_like()&&bus(nullptr,message)==0&&!posted&&pushing&&prepare_at_box);
+  pitting[0x104]=0;assert(release_retirement_box_entry()&&pitting[0x104]==1);
+  human[7]=true;pit_state_changed(7,4);human[7]=false;assert(retire_in==2.0&&!pushing&&crew_request_in<0&&!crew_spawn_now);
+  // The box stays closed: 25 s of standing in front of it, paused time not counted, then it retires there.
+  player_pit=3;retire_in=-1;game_speed=0;game_speed_ms=GetTickCount64();telemetry_not_before=0;
+  for(int i=0;i<24;++i)box_wait_retire(1.0);assert(retire_in==-1);
+  game_speed_ms=0;udp_last_ms=0;for(int i=0;i<60;++i)box_wait_retire(1.0);assert(retire_in==-1);
+  game_speed_ms=GetTickCount64();box_wait_retire(1.0);assert(retire_in==0);
+  *next=old_bus;pit_entry_vtable=crew_event_vtable=nullptr;player_pit=3;retire_in=-1;pushing=true;prepare_at_box=true;
+ }
  pitting[0x104]=0;player_pit=2;apply_pit_clearance(instance);release_retirement_box_entry();assert(pitting[0x104]==0); // not at box approach yet
  player_pit=3;prepare_at_box=false;apply_pit_clearance(instance);release_retirement_box_entry();assert(pitting[0x104]==0);
  player_pit=2;prepare_at_box=true;

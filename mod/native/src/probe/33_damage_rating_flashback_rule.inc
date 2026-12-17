@@ -14,7 +14,8 @@
 // a record on its stack and refuses the flashback jump-in at worst 5; the game's REPLAY channel then logs
 // "canJumpIn() for recordable 'VehicleDamageMonitor' returned false!" (Career practice 0.51.129, 21:20:02). Without
 // system+0xf90 every 5 reads 2 (the front wing 2 + 3 * flag). While keep_control handles terminal damage, only that
-// stack record is rated as without the flag, so the jump-in is allowed; the stored records, and with them the
+// stack record is rated as without the flag, so the jump-in is allowed (not with a wheel off: a flashback then can
+// crash the game, 0.76.4); the stored records, and with them the
 // terminal message, stay the game's. The stored record of the player's car feeds the limp watch. The game's pointers
 // are valid inside its own call, so they are read directly.
 constexpr const char *sig_damage_rating =
@@ -72,8 +73,16 @@ uint64_t on_damage_rating(void *system, void *record)
         return r;
     auto *bytes = static_cast<uint8_t *>(record);
     uint32_t parts = rated_terminal_parts(bytes);
-    rate_without_terminal(bytes);
     uint64_t now = GetTickCount64();
+    if (parts & (1u << 3)) {  // 0.76.4: a wheel is off. The game's refusal stands
+        if (now - jump_in_logged_at.load() > 10000) {
+            jump_in_logged_at = now;
+            swofty::log("[td-probe] flashback: the game rates your car terminal with a wheel off (parts 0x%x) and refuses "
+                        "the jump-in; the refusal stands (a flashback after a lost wheel can crash the game)", parts);
+        }
+        return r;
+    }
+    rate_without_terminal(bytes);
     if (now - jump_in_logged_at.load() > 10000) {
         jump_in_logged_at = now;
         swofty::log("[td-probe] flashback: the game rates your car terminal (parts 0x%x) and would refuse the jump-in; "

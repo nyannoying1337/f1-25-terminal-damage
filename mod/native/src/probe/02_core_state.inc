@@ -75,6 +75,7 @@ void ai_terminal(int v);
 inline const char *corner_name(int i);
 void hold_minor_toasts(uint32_t ms);
 uint32_t collapsed_corners();
+uint32_t wrecked_corners();
 extern bool enabled;  // the suspension model runs (suspension_damage.hpp)
 }
 bool flashback_hooked = false;

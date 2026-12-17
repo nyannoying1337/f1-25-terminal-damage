@@ -14,15 +14,12 @@ std::atomic<bool> prepare_at_box{false};
 // Seconds since the race crew was spawned in the box (-1: not running).
 std::atomic<double> crew_seq_t{-1.0};
 
-uint64_t on_pit_state_changed(void *ai, void *msg)
+// A car's pit status has changed (pass_pit_status: the game has stored the new one). Game thread.
+void pit_state_changed(uint8_t id, uint32_t state)
 {
-    uint8_t id = 0xff;
-    uint32_t state = 0xffffffff;
-    auto base = reinterpret_cast<uintptr_t>(msg);
-    if (guarded_read(base + 0x10, id) && id < max_vehicles &&
-        guarded_read(base + 0x18, state) && state < 16)
+    if (id < max_vehicles && state < 16)
         observed_pit_state[id] = state + 1;
-    if (guarded_read(base + 0x10, id) && guarded_read(base + 0x18, state) && is_player(id)) {
+    if (is_player(id)) {
         swofty::log("[td-probe] pit state vehicle=%u -> %u %s", id, state, label(pit_states, state));
         player_pit = int(state);
         // The DNF camera is over and the game has put your car away for the results.
@@ -60,7 +57,11 @@ uint64_t on_pit_state_changed(void *ai, void *msg)
             pushing = true;
             retire_in = 15.0;
         } else if (broken && state == 4) {
-            if (push) {
+            if (push && !spawn_crew && !practice_like()) {  // a race without the garage crew option: nobody pushes
+                swofty::log("[td-probe] retire: your broken car is in its pit box, no garage crew in the race: retiring in 2 s");
+                pushing = false;
+                retire_in = 2.0;
+            } else if (push) {
                 swofty::log("[td-probe] garage: car in the box, asking the crew to push it in (retire in 15 s if not)");
                 crew_request = crew_push;
                 crew_request_in = 0.5;
@@ -104,7 +105,6 @@ uint64_t on_pit_state_changed(void *ai, void *msg)
             retire_in = 1.0;
         }
     }
-    return orig_pit_state_changed(ai, msg);
 }
 
 void *near_relay(uintptr_t near_to, void *handler)
@@ -130,9 +130,8 @@ void *near_relay(uintptr_t near_to, void *handler)
 }
 
 // Redirect the `jmp rel32` thunk at `at` to handler; returns the thunk's old target via orig. The thunk's rel32 is
-// pointed at a near relay that jumps to the handler, and the handler calls the thunk's original target. The two
-// targets found by signature (setController, the pit state handler) are L1 entries of the Swofty knowledge base,
-// static only and not in bindings.json, so the mixin system cannot hook them.
+// pointed at a near relay that jumps to the handler, and the handler calls the thunk's original target. For functions
+// the core has no binding for; one it has is wrapped through the core (pit status, setController).
 bool hook_thunk_at(const char *name, uintptr_t at, void *handler, void **orig)
 {
     auto *code = reinterpret_cast<uint8_t *>(at);
@@ -161,18 +160,6 @@ bool hook_thunk_at(const char *name, uintptr_t at, void *handler, void **orig)
     FlushInstructionCache(GetCurrentProcess(), code, 5);
     swofty::log("[td-probe] hooked %s at %p (original target %p)", name, code, *orig);
     return true;
-}
-
-// The same for a thunk found by sig.
-bool hook_thunk(const char *name, const char *sig, void *handler, void **orig)
-{
-    uintptr_t at = 0;
-    int hits = swofty::api->scan(".xtls", sig, &at);
-    if (hits != 1 || !at) {
-        swofty::log("[td-probe] %s: signature has %d hits, not hooked (other game build?)", name, hits);
-        return false;
-    }
-    return hook_thunk_at(name, at, handler, orig);
 }
 
 // In a race the tyre stop comes from PitStopLogic, not from the garage crew. Its StateInGarage (0x1403ba320)

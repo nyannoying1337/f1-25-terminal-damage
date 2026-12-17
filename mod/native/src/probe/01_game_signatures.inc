@@ -7,8 +7,6 @@
 
 // Steam build d873a1c8d2044cef. The signatures come from the disassembly notes in re/ (re/README.md) and from the
 // Swofty knowledge base.
-constexpr const char *sig_set_controller = "E9 ?? ?? ?? ?? 28 E9 92 0F 9D 01 00 5A D0";
-constexpr const char *sig_pit_state_changed = "E9 ?? ?? ?? ?? F4 49 5A 39 87 21 7D F8 4B";
 
 // Found in F1_25.exe d873a1c8d2044cef, not in the knowledge base yet:
 // VehicleTerminalDamageSystem::updateVehicle(system, u8 vehicle) at 0x142f16490 runs every frame per car. Its

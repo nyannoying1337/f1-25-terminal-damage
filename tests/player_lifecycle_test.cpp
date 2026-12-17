@@ -141,16 +141,9 @@ int main()
     player_controller_flags.fetch_and(~(1u << 3));
     retired_engine_off_vehicle = 3; engine_off_vehicle = 3; engine_kill_vehicle = 3;
     {
-        orig_pit_state_changed = [](void *, void *) -> uint64_t { return 0; };
         human[3] = true;
         human[4] = true;  // a second human car, not the retired one
-        // {u8 vehicle @+0x10, u32 state @+0x18}
-        std::array<uint8_t, 0x20> pit_msg{};
-        auto pit_to = [&](uint8_t vehicle, uint32_t state) {
-            pit_msg[0x10] = vehicle;
-            std::memcpy(pit_msg.data() + 0x18, &state, 4);
-            on_pit_state_changed(nullptr, pit_msg.data());
-        };
+        auto pit_to = [](uint8_t vehicle, uint32_t state) { pit_state_changed(vehicle, state); };
         pit_to(3, 9);  // pushed into the garage while the race runs
         assert(retired_engine_off_vehicle == 3 && engine_off_vehicle == 3 && engine_kill_vehicle == 3);
         assert(on_set_controller(nullptr, 3, 1, 3) == 77);

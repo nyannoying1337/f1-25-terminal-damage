@@ -162,6 +162,12 @@ uint64_t on_set_controller(void *system, uint64_t vehicle, uint32_t ai, int32_t 
     return result;
 }
 
+// The core's wrap of the game's controller switch. Up to 0.76.4 the addon patched the thunk itself, found by a byte
+// signature the 1.0.145 update broke. orig_set_controller is the next wrap or the game's function.
+const ::swofty::detail::mixin set_controller_mixin{"Game_Set_VehicleController_Thunk", SWOFTY_MIXIN_WRAP, 0,
+                                                   reinterpret_cast<void *>(&on_set_controller),
+                                                   reinterpret_cast<void **>(&orig_set_controller)};
+
 // Issue #19: Cool-down Lap (vmknolle) holds back your car's NOT_IN_SESSION hand-over at the chequered flag and says so
 // in a shared block (cooldown_link.hpp). Mapped read-only once it exists; without Cool-down nothing changes.
 std::atomic<const cdl::State *> cooldown_state{nullptr};

@@ -35,6 +35,35 @@ uint64_t pit_status_chain(void *system, uint64_t vehicle, uint64_t status)
     return pit_status_next ? pit_status_next(system, uint8_t(vehicle), uint32_t(status)) : 0;
 }
 
+uint32_t stored_pit_status(void *system, uint64_t vehicle)
+{
+    uintptr_t entry = 0;
+    uint32_t status = 0xffffffff;
+    if (vehicle >= 0x1b || !guarded_read(reinterpret_cast<uintptr_t>(system) + 0x68 + uintptr_t(vehicle) * 16, entry) ||
+        !entry || !guarded_read(entry + 4, status))
+        return 0xffffffff;
+    return status;
+}
+
+// Lets the game change the status and tells pit_state_changed what it stored. Up to 0.76.4 that came from the game's
+// MessagePitStateChanged handler, found by a byte signature the 1.0.145 update broke: the addon then believed the car was
+// always OnTrack. A change the game makes inside this call has already been told, and is the newer one.
+uint64_t pass_pit_status(void *system, uint64_t vehicle, uint64_t status)
+{
+    static std::atomic<uint32_t> told[0x1b]{};
+    if (uint8_t(vehicle) >= 0x1b)
+        return orig_set_vehicle_status(system, vehicle, status);
+    auto &count = told[uint8_t(vehicle)];
+    uint32_t before = stored_pit_status(system, uint8_t(vehicle)), seen = count.load();
+    uint64_t r = orig_set_vehicle_status(system, vehicle, status);
+    uint32_t now = stored_pit_status(system, uint8_t(vehicle));
+    if (now != 0xffffffff && now != before && count.load() == seen) {
+        ++count;
+        pit_state_changed(uint8_t(vehicle), now);
+    }
+    return r;
+}
+
 uint64_t on_set_vehicle_status(void *system, uint64_t vehicle, uint64_t status)
 {
     if (!pit_lane_system.exchange(reinterpret_cast<uintptr_t>(system))) {
@@ -54,7 +83,7 @@ uint64_t on_set_vehicle_status(void *system, uint64_t vehicle, uint64_t status)
             swofty::log("[td-probe] practice/qualifying: your broken car leaves its garage, back in 300 ms unless a "
                         "part was replaced");
             exit_check_at = GetTickCount64() + 300;
-            return orig_set_vehicle_status(system, vehicle, status);
+            return pass_pit_status(system, vehicle, status);
         }
         swofty::log("[td-probe] practice/qualifying: your car is broken, refused pit state %u %s", to,
                     label(pit_states, to));
@@ -63,13 +92,13 @@ uint64_t on_set_vehicle_status(void *system, uint64_t vehicle, uint64_t status)
     if (!pushing || id >= 0x1b || !is_player(id) ||
         !guarded_read(reinterpret_cast<uintptr_t>(system) + 0x68 + uintptr_t(id) * 16, entry) || !entry ||
         !guarded_read(entry + 4, from))
-        return orig_set_vehicle_status(system, vehicle, status);
+        return pass_pit_status(system, vehicle, status);
     if (from == 8 && (to == 5 || to == 6 || to == 7 || to == 14)) {
         swofty::log("[td-probe] garage: kept your car BeingPushedIntoGarage, refused pit state %u %s (from %p)", to,
                     label(pit_states, to), __builtin_return_address(0));
         return 0;
     }
-    return orig_set_vehicle_status(system, vehicle, status);
+    return pass_pit_status(system, vehicle, status);
 }
 
 // The core's wrap of Game_Pitlane_SetVehicleStatus: every pit status change, on the game thread. A refused change

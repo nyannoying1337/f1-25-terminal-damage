@@ -54,7 +54,29 @@ void on_debris_update(void *self)
     }
 }
 
-// Point the vtable slot (in .xtext) that holds the function found by sig at handler.
+// The game's constant data (vtables, name tables) by pattern. Its section's name changes with the build: .xtext on 1.0.141,
+// .sdata on 1.0.145. Returns the hits in the first section that has any.
+int scan_game_data(const char *sig, uintptr_t *out)
+{
+    for (const char *section : {".xtext", ".sdata", ".rdata"}) {
+        int n = swofty::api->scan(section, sig, out);
+        if (n > 0)
+            return n;
+    }
+    return 0;
+}
+
+// The places in the game's data that hold this pointer (a function's vtable slots); returns the hit count.
+int find_pointer(uintptr_t value, uintptr_t *out)
+{
+    char sig[8 * 3 + 1];
+    for (int i = 0; i < 8; i++)
+        snprintf(sig + i * 3, 4, "%02X ", unsigned(uint8_t(value >> (8 * i))));
+    sig[8 * 3 - 1] = 0;
+    return scan_game_data(sig, out);
+}
+
+// Point the vtable slot that holds the function found by sig at handler.
 bool hook_vslot(const char *name, const char *sig, void *handler, void **orig)
 {
     uintptr_t fn = 0, slot = 0;
@@ -62,11 +84,7 @@ bool hook_vslot(const char *name, const char *sig, void *handler, void **orig)
         swofty::log("[td-probe] %s: signature not found, not hooked", name);
         return false;
     }
-    char ptr_sig[8 * 3 + 1];
-    for (int i = 0; i < 8; i++)
-        snprintf(ptr_sig + i * 3, 4, "%02X ", unsigned(uint8_t(fn >> (8 * i))));
-    ptr_sig[8 * 3 - 1] = 0;
-    int n = swofty::api->scan(".xtext", ptr_sig, &slot);
+    int n = find_pointer(fn, &slot);
     if (n != 1 || !slot) {
         swofty::log("[td-probe] %s: %d vtable slots hold %p, not hooked", name, n, reinterpret_cast<void *>(fn));
         return false;

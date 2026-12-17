@@ -50,14 +50,14 @@ constexpr float deg = 0.0174533f;
 //   bent      the toe changes, the car pulls (verified 0.51.87)
 //   weakened  health below weak_health: no sign on the car; heavy loads now wear it down (crack growth)
 //   collapsed corner state 2: the wheel stays on and drives like a flat tyre; the car can limp (verified 0.51.89)
-//   wheel off the game's D past its wheel detach limit: the wheel hangs on its tether, terminal (lab runs 2-4)
+//   destroyed (`off`, `wheel_off`: until 0.76.4 the wheel came off) collapsed, the wheel stays on, the car is out
 // The only random parts: each corner's own strength (part to part, 0.85-1.15, drawn at a reset) and the size and
 // direction of a bend.
 //
 // Hit sizes are the normal speed into the object (m/s), the measure the old model was tested with
 // (re/failure-realism-research.md section 5): below 1.5 nothing (brushes and taps), 1.5-4 a bend of 0.2-1 deg, 4-8
 // most cars broke something, from 12 always. `brk` is a fresh corner's strength: a solid hit of that size breaks it
-// (Realistic 7, inside the old 30-70 % band). A hit of off_factor x brk tears the wheel off (Realistic 11.9, the old
+// (Realistic 7, inside the old 30-70 % band). A hit of off_factor x brk destroys the corner (Realistic 11.9, the old
 // "always" of 12). Up to elastic x brk a hit only bends (the structure springs back; Realistic 2.8 m/s). Above it a hit
 // takes health by the square of the part past that limit, hit_loss x ((v - elastic brk) / (brk - elastic brk))^2, and
 // a corner's strength falls with its health to 25 % of new: two medium hits on one corner can break it where one does
@@ -80,7 +80,7 @@ constexpr float warn_health = 0.75f;
 // section 2). Gameplay approximation: no real crack growth rate is published; tuned with the simulator.
 constexpr float fatigue = 0.04f, fatigue_floor = 0.002f;
 // A collapsed corner has nothing left to hold the wheel: a solid hit of collapsed_off x its fresh strength or a heavy
-// load of q >= collapsed_off_q tears it off. Limping gently keeps it on.
+// load of q >= collapsed_off_q destroys it. Limping gently does not.
 constexpr float collapsed_off = 0.5f, collapsed_off_q = 2.0f;
 
 struct Corner {
@@ -422,7 +422,6 @@ struct Pending {
 Pending pending[4];
 std::atomic<float> rate_peak[4];       // highest |travel rate| since the last frame
 std::atomic<uint32_t> collapse_request{0};  // corner bits, applied on the game thread
-std::atomic<uint32_t> off_request{0};       // corner bits whose wheel the model tears off (game thread)
 std::atomic<uint64_t> drive_us{0};          // driving clock: sum of the geometry step dt
 std::atomic<uint64_t> steps{0};
 // Contact hook calls (every car, your car), for the 30 s stats: its cost is known, its rate not (0.51.117 review).
@@ -603,7 +602,6 @@ void reset(const char *why)
         rate_peak[i] = 0;
     }
     collapse_request = 0;
-    off_request = 0;
     publish();
     if (damaged)
         swofty::log("[td-probe] suspension: all corners repaired (%s)", why);
@@ -1476,6 +1474,30 @@ void publish_mfd(uintptr_t car)
     *mfd_car = enabled ? car : 0;
 }
 
+// The collision function through the core's wrap (0.76.5), as the pit status hook: since launcher 1.12 the core wraps
+// Car_SuspensionDamage_OnCollision itself, so its first bytes are changed before this addon loads, the byte signature
+// found 0 hits and suspension damage was off. The byte signature stays for a core without the binding.
+hit_fn hit_next = nullptr;  // the next wrap or the game's function; the core fills it when it installs the wrap
+uint64_t hit_chain(void *component, void *contact) { return hit_next ? hit_next(component, contact) : 0; }
+uint64_t hit_wrap(void *component, void *contact)
+{
+    return orig_hit ? on_hit(component, contact) : hit_chain(component, contact);  // not installed: the game's own only
+}
+const ::swofty::detail::mixin hit_mixin{"Car_SuspensionDamage_OnCollision", SWOFTY_MIXIN_WRAP, 0,
+                                        reinterpret_cast<void *>(&hit_wrap), reinterpret_cast<void **>(&hit_next)};
+
+bool install_hit_hook()
+{
+    if (hit_next && swofty::api->resolve && swofty::api->resolve("Car_SuspensionDamage_OnCollision")) {
+        orig_hit = hit_chain;
+        swofty::log("[td-probe] hooked suspension: wheel collision through the core's wrap "
+                    "(Car_SuspensionDamage_OnCollision)");
+        return true;
+    }
+    return detour("suspension: wheel collision", hit_sig, hit_prologue, sizeof hit_prologue,
+                  reinterpret_cast<void *>(&on_hit), reinterpret_cast<void **>(&orig_hit));
+}
+
 void install(bool feature, std::string_view test_setting, bool ai_feature = false,
              std::string_view strength_setting = "realistic")
 {
@@ -1488,8 +1510,7 @@ void install(bool feature, std::string_view test_setting, bool ai_feature = fals
     step_hooked = detour("suspension: wheel geometry step", step_sig, step_prologue, sizeof step_prologue,
                          reinterpret_cast<void *>(&on_step), reinterpret_cast<void **>(&orig_step));
     if (feature || want_lab)
-        hit_hooked = detour("suspension: wheel collision", hit_sig, hit_prologue, sizeof hit_prologue,
-                            reinterpret_cast<void *>(&on_hit), reinterpret_cast<void **>(&orig_hit));
+        hit_hooked = install_hit_hook();
     enabled = feature && step_hooked && hit_hooked;
     lab::on = want_lab && step_hooked && hit_hooked && crash_repair_available();
     if (want_lab)
@@ -1503,48 +1524,18 @@ void install(bool feature, std::string_view test_setting, bool ai_feature = fals
         swofty::log("[td-probe] suspension damage for AI cars: %s", ai::enabled ? "on" : "OFF");
     if (feature)
         swofty::log("[td-probe] suspension damage: %s (geometry hook %d, collision hook %d), strength %s: a fresh "
-                    "corner breaks at %.1f m/s, its wheel comes off at %.1f m/s", enabled ? "on" : "OFF",
+                    "corner breaks at %.1f m/s, it is destroyed at %.1f m/s", enabled ? "on" : "OFF",
                     int(step_hooked), int(hit_hooked), std::string(strength_setting).c_str(), double(strength),
                     double(strength * off_factor));
 }
 
 bool speed_wanted() { return enabled; }
 
-// Game thread: tear the wheels of `corners` off: the game's damage D just past its wheel detach limit W. The wheel
-// part detaches through the game's own predicate (D >= W) in the next update, and the game rates the car terminal about
-// 1 s later (lab runs 2-4, re/suspension-damage-audit.md section 7). With the damage scales at 0 nothing else writes
-// D but the game's loose-wheel drift, which takes it on to the parts limit.
-void tear_off(uintptr_t car, uint32_t corners, const char *whose)
-{
-    uintptr_t comp = suspension_damage_of(car);
-    float w = 0, p = 0;
-    if (!comp || !lab::limits(comp, w, p)) {
-        swofty::log("[td-probe] suspension: wheel off not possible for %s (component %p, limits unreadable)", whose,
-                    reinterpret_cast<void *>(comp));
-        return;
-    }
-    for (int i = 0; i < 4; ++i) {
-        if (!((corners >> i) & 1))
-            continue;
-        float d = 0;
-        guarded_read(comp + 0x130 + 4 * i, d);
-        if (!(d >= w))
-            *reinterpret_cast<volatile float *>(comp + 0x130 + 4 * i) = 1.02f * w;
-        swofty::log("[td-probe] suspension: %s %s wheel torn off: the game's damage %.2f -> %.2f (detach limit %.2f), "
-                    "state now 0x%03x", whose, corner_tag(i), double(d), double(std::max(d, 1.02f * w)), double(w),
-                    wheel_state_get(reinterpret_cast<void *>(comp)));
-    }
-}
-
 // Game thread (player update): collapse the requested corners.
 void game_thread(uintptr_t car)
 {
     if (lab::on.load() && car)
         lab::game_tick(car);
-    if (uint32_t off = off_request.exchange(0); off && car) {
-        tear_off(car, off, "your car");
-        collapse_request.fetch_and(~off);  // the game's terminal message for the wheel decides the rest
-    }
     uint32_t want = collapse_request.exchange(0);
     if (!want)
         return;
@@ -1649,6 +1640,16 @@ uint32_t collapsed_corners()
     return mask;
 }
 
+// Of these, the corners a very heavy hit or load destroyed (0.76.4): the wheel stays on, but the car cannot be driven.
+uint32_t wrecked_corners()
+{
+    uint32_t mask = 0;
+    for (int i = 0; i < 4; ++i)
+        if (model.c[i].off)
+            mask |= 1u << i;
+    return mask;
+}
+
 void collapse(int i, const char *why)
 {
     collapse_request.fetch_or(1u << i);
@@ -1659,11 +1660,15 @@ void collapse(int i, const char *why)
     hold_minor_toasts(6000);
 }
 
-void tear_off_request(int i, const char *why)
+// Until 0.76.4 the model tore the wheel off here (the game's damage past its wheel detach limit); a flashback after that
+// could crash the game. Now the corner collapses like a broken one and the car is out (wrecked_corners, decide_limp).
+void wreck(int i, const char *why)
 {
-    off_request.fetch_or(1u << i);
-    swofty::log("[td-probe] suspension: %s wheel comes off (%s, health %.2f)", corner_tag(i), why,
-                double(model.c[i].health));
+    collapse_request.fetch_or(1u << i);
+    swofty::log("[td-probe] suspension: %s wrecked (%s, health %.2f): it collapses, the wheel stays on, the car cannot "
+                "be driven", corner_tag(i), why, double(model.c[i].health));
+    if (!keep_control)
+        toast("BROKEN SUSPENSION", "%s destroyed.", i, 6);
     hold_minor_toasts(6000);
 }
 
@@ -1692,11 +1697,11 @@ void process_hit(int i, const HitGate::Hit &hit)
                 corner_tag(i), double(hit.v), tag, double(hit.sum_dv), double(hit.peak_vn), hit.contacts,
                 hit.face ? ", tyre face" : "", hit.solid ? "" : ", kerb or road",
                 double(before.c[i].collapsed ? collapsed_off * model.brk * model.c[i].part : now_strength),
-                h.wheel_off ? "WHEEL OFF" : h.collapse ? "COLLAPSES" : before.c[i].collapsed ? "no change" : "holds",
+                h.wheel_off ? "DESTROYED" : h.collapse ? "COLLAPSES" : before.c[i].collapsed ? "no change" : "holds",
                 double(h.delta / deg), double(model.c[i].bend / deg), double(before.c[i].health),
                 double(model.c[i].health));
     if (h.wheel_off)
-        tear_off_request(i, before.c[i].collapsed ? "a hit on the collapsed corner" : "hit");
+        wreck(i, before.c[i].collapsed ? "a hit on the collapsed corner" : "hit");
     else if (h.collapse)
         collapse(i, "hit");
     else if (h.newly_weak)
@@ -2040,7 +2045,7 @@ void ai_process_hit(int v, int i, const HitGate::Hit &hit, uint64_t now)
                 "deg, health %.2f%s",
                 v, corner_tag(i), double(hit.v), tag, double(hit.sum_dv), double(hit.peak_vn),
                 double(m.c[i].bend / deg), double(m.c[i].health),
-                h.wheel_off ? ", wheel off" : h.collapse ? ", collapses" : "");
+                h.wheel_off ? ", destroyed" : h.collapse ? ", collapses" : "");
     if (h.collapse || h.wheel_off)
         ai_collapse(v, i, now);
 }
@@ -2193,12 +2198,12 @@ void tick(std::string_view test_setting, uint32_t flashbacks)
                 history.remember(drive_ms(), before);
                 swofty::log("[td-probe] suspension: %s heavy load (travel rate %.2f, %.1fx): health %.2f -> %.2f%s", corner_tag(i),
                             double(rate), double(rate / heavy_rate), double(before.c[i].health), double(model.c[i].health),
-                            l == Load::wheel_off ? ", the collapsed corner lets the wheel go" : "");
+                            l == Load::wheel_off ? ", the collapsed corner is destroyed" : "");
             }
             if (l == Load::collapse)
                 collapse(i, "heavy load on the weakened corner");
             else if (l == Load::wheel_off)
-                tear_off_request(i, "heavy load on the collapsed corner");
+                wreck(i, "heavy load on the collapsed corner");
         }
     }
     log_contacts(now);

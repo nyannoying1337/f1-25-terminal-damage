@@ -425,12 +425,28 @@ void ai_watch_step(uintptr_t sys, uint8_t v, uint64_t now)
     }
 }
 
+// The game updates no car while it is paused (pause menu, flashback view), but the clock runs on: without this a car that
+// had just broken was sent to its garage the moment a long pause ended. Moves car v's watch times by the time nothing ran.
+void ai_watch_skip_pause(uint8_t v, uint64_t last, uint64_t now)
+{
+    if (v >= 32 || !last || now < last + 3000 || ai_watch_since[v].load() > last)
+        return;  // looked at a moment ago, or this watch began after the last look
+    const uint64_t paused = now - last - 1000;
+    ai_watch_since[v] += paused;
+    if (ai_watch_still_since[v].load())
+        ai_watch_still_since[v] += paused;
+    if (ai_watch_asked.load() & (1u << v))
+        ai_watch_asked_at[v] += paused;
+}
+
 void ai_watch_tick(uintptr_t sys, uint8_t v)
 {
-    static uint64_t next[32];
+    static uint64_t next[32], last[32];
     uint64_t now = GetTickCount64();
     if (v >= 32 || now < next[v])
         return;
     next[v] = now + 1000;
+    ai_watch_skip_pause(v, last[v], now);
+    last[v] = now;
     ai_watch_step(sys, v, now);
 }

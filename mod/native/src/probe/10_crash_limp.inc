@@ -38,7 +38,9 @@ const char *corner_damage_name(uint32_t packed, uint32_t collapsed, int i)
         return "wheel lost";
     if (s >= 3)
         return "wheel coming off";
-    return (collapsed >> i) & 1 ? "suspension collapsed" : "wheel damaged";
+    if ((collapsed >> i) & 1)
+        return (susp::wrecked_corners() >> i) & 1 ? "suspension destroyed" : "suspension collapsed";
+    return "wheel damaged";
 }
 
 // The message for a car a crash left undrivable: the broken corners (broken_corners) by the game's own state,
@@ -99,7 +101,8 @@ unsigned limp_chance(unsigned state, int corner)
 
 // With the addon's suspension model on (0.76) no dice decide: the game adds no suspension damage of its own (its
 // damage scales are 0), so a broken corner is the model's. A collapsed corner (state 2) keeps its wheel and the car
-// limps; a wheel off (3 and up, the model tore it off, the tether stops the car: lab run 4) cannot be driven.
+// limps; a wheel off (3 and up: the game took it off) and a corner the model destroyed (susp::wrecked_corners) cannot be
+// driven.
 unsigned limp_chance_model(unsigned state) { return state <= 2 ? 100 : 0; }
 
 // Game thread. A crash broke a corner: decide once whether the car can still be driven. Only a single broken corner
@@ -129,12 +132,13 @@ void decide_limp(uintptr_t car)
         // With the model on, the limping corner's wheel coming off (a hit or a hard kerb on the collapsed corner)
         // ends it at the front too.
         bool loose_rear = at >= 0 && (at < 2 || susp::enabled) && ((packed >> (3 * at)) & 7) >= 3;
-        if (ok && (more || gone || loose_rear)) {
+        bool wrecked = at >= 0 && at < 4 && ((susp::wrecked_corners() >> at) & 1);  // a hit destroyed the limping corner
+        if (ok && (more || gone || loose_rear || wrecked)) {
             crash_corners = packed;
             limp_state = 0;
             limp_corner = -1;
             swofty::log("[td-probe] crash: corners 0x%03x, %s, the car cannot be driven any more", packed,
-                        more ? "another corner broke" : "the wheel came off");
+                        more ? "another corner broke" : gone || loose_rear ? "the wheel came off" : "the corner is destroyed");
             char text[120];
             const char *title = undrivable_message(packed, collapsed, text, sizeof text);
             if (title && swofty::hud::available())
@@ -160,7 +164,8 @@ void decide_limp(uintptr_t car)
         }
     }
     unsigned chance = 0, roll = roll_percent();
-    if (broken == 1)
+    const uint32_t wrecked = susp::wrecked_corners();
+    if (broken == 1 && !((wrecked >> corner) & 1))
         chance = susp::enabled ? limp_chance_model((packed >> (3 * corner)) & 7)
                                : limp_chance((packed >> (3 * corner)) & 7, corner);
     roll = forced_roll(debug_limp_roll, chance, roll);
@@ -169,8 +174,8 @@ void decide_limp(uintptr_t car)
     limp_corner = limp_state.load() == 1 ? corner : -1;
     float gd[4];
     susp::game_damage(gd);
-    swofty::log("[td-probe] crash: corners 0x%03x, %d broken (last %d), limp chance %u%%, roll %u -> %s; the game's "
-                "suspension damage RL %.2f RR %.2f FL %.2f FR %.2f", packed, broken, corner, chance, roll,
+    swofty::log("[td-probe] crash: corners 0x%03x, %d broken (last %d), wrecked 0x%x, limp chance %u%%, roll %u -> %s; the game's "
+                "suspension damage RL %.2f RR %.2f FL %.2f FR %.2f", packed, broken, corner, wrecked, chance, roll,
                 limp_state.load() ? "the car can limp on" : "the car cannot be driven", double(gd[0]), double(gd[1]),
                 double(gd[2]), double(gd[3]));
     if (wheels)

@@ -35,7 +35,7 @@ void apply_engine_kill()
 // game's per-corner damage D from a hit goes through them, the front wing overflow into FL/FR too, so the game adds no
 // suspension damage of its own and the model alone decides (lab run 4, 2026-11-10: walls at 250-280 km/h, 143 wheel
 // contacts, no D at all; re/suspension-damage-audit.md sections 7-8). The detach limits stay stock (W 1.0, P 1.5): a
-// wheel the model tears off is D written just past W (susp::tear_off). Before 0.76 the limits were x2 and the scales
+// destroyed corner collapses too and keeps its wheel (susp::wreck, 0.76.4). Before 0.76 the limits were x2 and the scales
 // stock, so a big crash still tore the wheel off through the game's own damage (18 crashes in the logs, all of them).
 // Another addon's raised scales (Heavier Damage) are overridden while the model runs. With the model off nothing is
 // layered: the game's or the other addon's values apply. The player's car, or every car when the model runs for the
@@ -225,6 +225,7 @@ void on_frame(double dt, void *)
         }
     }
     standstill_retire(dt);
+    box_wait_retire(dt);
     race_stop_tick(dt);
     limp_watch_tick(dt);
     // A retirement during the red flag hand-over (controller flags 10/11, about 5.5 s before the teleport) ended the

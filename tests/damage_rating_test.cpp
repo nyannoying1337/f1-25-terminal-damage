@@ -20,12 +20,13 @@ int setting(const char *id, uint32_t type, SwoftySettingValue *out)
     return 1;
 }
 int calls = 0;
+int wheel_level = 5;  // index 3: 5 = the wheel is off
 // The game's rating, simplified: a wheel off and the front wing at 5, the suspension at 3.
 uint64_t fake_rating(void *, void *record)
 {
     auto *r = static_cast<uint8_t *>(record);
     for (int i = 0; i < 11; ++i) {
-        int32_t level = i == 3 || i == 6 ? 5 : i == 4 ? 3 : 0;
+        int32_t level = i == 3 ? wheel_level : i == 6 ? 5 : i == 4 ? 3 : 0;
         memcpy(r + 0x10 + 4 * i, &level, 4);
     }
     int32_t worst = 5;
@@ -72,8 +73,13 @@ int main()
     on_damage_rating(system.data(), system.data() + 0x50 + 0x70 * 3);
     assert(at(system.data() + 0x50 + 0x70 * 3, 0x68) == 5 && player_rating.load() == -1);
 
-    // The flashback check's record on the stack: rated without the terminal level, so the jump-in passes.
+    // The flashback check's record on the stack, a wheel off: the game's refusal stands (0.76.4).
     std::vector<uint8_t> check(0x70);
+    calls = 0;
+    on_damage_rating(system.data(), check.data());
+    assert(calls == 1 && at(check.data(), 0x68) == 5 && rated_terminal_parts(check.data()) == 0x48);
+    // Terminal without a lost wheel: rated without the terminal level, so the jump-in passes.
+    wheel_level = 3;
     calls = 0;
     on_damage_rating(system.data(), check.data());
     assert(calls == 1 && at(check.data(), 0x68) == 3 && rated_terminal_parts(check.data()) == 0);

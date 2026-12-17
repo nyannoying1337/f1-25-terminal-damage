@@ -34,10 +34,8 @@ SWOFTY_ON_LOAD
     } else {
         swofty::log("[td-probe] damage panel: no overlay on this core");
     }
-    hook_thunk("VehicleControllerSystem::setController", sig_set_controller,
-               reinterpret_cast<void *>(&on_set_controller), reinterpret_cast<void **>(&orig_set_controller));
-    hook_thunk("Ai MessagePitStateChanged handler", sig_pit_state_changed,
-               reinterpret_cast<void *>(&on_pit_state_changed), reinterpret_cast<void **>(&orig_pit_state_changed));
+    swofty::log("[td-probe] VehicleControllerSystem::setController: the core's wrap is %s",
+                orig_set_controller ? "installed" : "not installed, your car's retirement is not noticed");
     hook_update_vehicle();
     hook_replay_terminal_gate();
     hook_damage_rating();
@@ -76,8 +74,8 @@ SWOFTY_ON_LOAD
                           SWOFTY_EVENT_STATE, SWOFTY_EVENT_FLAG, SWOFTY_EVENT_RESULTS})
         swofty::events::subscribe(e, on_event);
     swofty::events::on_frame(on_frame);
-    swofty::log("[td-probe] loaded version=0.76.3, keep_control=%d asset_diagnostics=%d garage_assets_in_race=%d crew_in_race=%d perf_counters=%d",
-                bool(keep_control), bool(crew_asset_diagnostics), bool(garage_assets_in_race),
+    swofty::log("[td-probe] loaded version=%s, keep_control=%d asset_diagnostics=%d garage_assets_in_race=%d crew_in_race=%d perf_counters=%d",
+                addon_version, bool(keep_control), bool(crew_asset_diagnostics), bool(garage_assets_in_race),
                 bool(garage_crew_in_race), int(td_perf::enabled.load()));
 }
 

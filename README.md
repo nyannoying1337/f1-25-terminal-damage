@@ -58,6 +58,7 @@ the other headers in `mod/native/src/`.
 
 ```
 powershell -File tests\run_tests.ps1        # builds every tests\*.cpp in parallel and runs it; -Name picks some
+tests/run_tests.sh                           # the same on Linux, with zig 0.15.2 and wine; test names pick some
 ```
 
 It prints `pass=N fail=M`, exits 1 on a failure and keeps its build files under `%TEMP%`. [tests/README.md](tests/README.md)

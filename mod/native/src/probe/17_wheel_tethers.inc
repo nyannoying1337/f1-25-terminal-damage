@@ -105,30 +105,69 @@ void configure_player_wheels(std::string_view mode)
     tether_collision_experiment=reduced;
 }
 
+// The wheel part's functions, found from its detach function's signature (issue #21: these were fixed addresses of one
+// game build, so the next update turned the tether options off). The vtable is the one that holds detach at +0xa0; its
+// +0x68 is the per-frame update the tether stubs patch. Looked up once, before the detach hook changes the signature.
+struct WheelPart { uintptr_t detach=0, vtable=0, update=0; };
+const WheelPart &wheel_part()
+{
+    static const WheelPart found=[] {
+        WheelPart w;
+        constexpr const char *sig=
+            "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 38 03 00 00 C5 78 29 BC 24 20 03 00 00 C5 78 29 B4 24 10 03 00 00 C5 78 29 AC 24 00 03 00 00 C5 78 29 A4 24 F0 02 00 00 C5 78 29 9C 24 E0 02 00 00 C5 78 29 94 24 D0 02 00 00 C5 78 29 8C 24 C0 02 00 00 C5 78 29 84 24 B0 02 00 00 C5 F8 29 BC 24 A0 02 00 00 C5 F8 29 B4 24 90 02 00 00 48 83 79 40 00 74 6E";
+        uintptr_t at=0,slot=0,update=0;
+        int n=swofty::api->scan(".xtls",sig,&at);
+        if (n!=1 || !at) {
+            swofty::log("[td-probe] tether options: wheel detach signature has %d hits",n);
+            return w;
+        }
+        n=find_pointer(at,&slot);
+        if (n!=1 || !slot || !guarded_read(slot-0xa0+0x68,update) || update>=at || at-update>0x10000) {
+            swofty::log("[td-probe] tether options: %d wheel vtable(s) hold %p, update %p",n,
+                        reinterpret_cast<void *>(at),reinterpret_cast<void *>(update));
+            return w;
+        }
+        w.detach=at;w.vtable=slot-0xa0;w.update=update;
+        return w;
+    }();
+    return found;
+}
+
+// The vtable of the joint between a detached wheel and the car: detach calls the constructor (the call whose result
+// goes to part+0x100), which writes the vtable right before it fills the joint's fields. 0 when either is not found.
+uintptr_t find_wheel_joint_vtable(uintptr_t detach)
+{
+    uintptr_t call=0,load=0;
+    if (swofty::api->scan(".xtls","E8 ?? ?? ?? ?? 48 89 86 00 01 00 00 48 85 C0 C5 F8 28 B4 24 40 02 00 00 74 0F 48 8B 40 18 C6 40 79 00",&call)!=1 ||
+        call<detach || call-detach>0x2000) return 0;
+    int32_t rel=0;
+    if (!guarded_read(call+1,rel)) return 0;
+    uintptr_t create=call+5+int64_t(rel);
+    if (swofty::api->scan(".xtls","48 8D 05 ?? ?? ?? ?? 48 89 07 48 8D 87 70 01 00 00 C7 87 D0 02 00 00 00 00 00 00 80 67 32 FD",&load)!=1 ||
+        load<create || load-create>0x2000 || !guarded_read(load+3,rel)) return 0;
+    return load+7+int64_t(rel);
+}
+
 void hook_wheel_tether_test()
 {
     if (!wheel_tether_test && !ai_wheel_tethers && !tether_collision_experiment) return;
-    constexpr const char *sig=
-        "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 38 03 00 00 C5 78 29 BC 24 20 03 00 00 C5 78 29 B4 24 10 03 00 00 C5 78 29 AC 24 00 03 00 00 C5 78 29 A4 24 F0 02 00 00 C5 78 29 9C 24 E0 02 00 00 C5 78 29 94 24 D0 02 00 00 C5 78 29 8C 24 C0 02 00 00 C5 78 29 84 24 B0 02 00 00 C5 F8 29 BC 24 A0 02 00 00 C5 F8 29 B4 24 90 02 00 00 48 83 79 40 00 74 6E";
     constexpr uint8_t prologue[]={0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,
                                   0x48,0x81,0xec,0x38,0x03,0x00,0x00};
-    uintptr_t at=0;
-    if (swofty::api->scan(".xtls",sig,&at)!=1) {
-        swofty::log("[td-probe] tether test: detach signature unavailable; stock behavior retained");
+    const WheelPart &wheel=wheel_part();
+    if (!wheel.vtable) {
+        swofty::log("[td-probe] tether test: the wheel part was not found (other game build?); stock behavior retained");
         return;
     }
-    uintptr_t vt=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr))+0x5bf9420, detach=0, update=0;
-    uintptr_t expected_update=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr))+0x4664080;
-    if (!guarded_read(vt+0xa0,detach) || detach!=at || !guarded_read(vt+0x68,update) || update!=expected_update) {
-        swofty::log("[td-probe] tether test: wheel vtable mismatch; stock behavior retained");
-        return;
-    }
-    wheel_part_vtable=vt;
+    bool collision=bool(tether_collision_experiment) && !wheel_tether_test;
+    wheel_joint_vtable=collision ? find_wheel_joint_vtable(wheel.detach) : 0;
+    if (collision && !wheel_joint_vtable)
+        swofty::log("[td-probe] tether collision experiment: the wheel joint was not found (other game build?), off");
+    wheel_part_vtable=wheel.vtable;
     wheel_tether_test_active=bool(wheel_tether_test);
     ai_wheel_tethers_active=bool(ai_wheel_tethers);
-    tether_collision_active=bool(tether_collision_experiment) && !wheel_tether_test_active;
-    wheel_joint_vtable=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr))+0x5a5a890;
-    if (!detour_at("wheel tether options",at,prologue,sizeof prologue,
+    tether_collision_active=collision && wheel_joint_vtable;
+    if (!wheel_tether_test_active && !ai_wheel_tethers_active && !tether_collision_active) return;
+    if (!detour_at("wheel tether options",wheel.detach,prologue,sizeof prologue,
                    reinterpret_cast<void *>(&on_wheel_detach),reinterpret_cast<void **>(&orig_wheel_detach))) {
         wheel_tether_test_active=false;
         ai_wheel_tethers_active=false;

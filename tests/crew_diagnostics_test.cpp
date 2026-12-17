@@ -20,13 +20,26 @@ uint64_t original(void *state, void *logic)
     ++original_calls;
     return 0x12345678;
 }
+int watch(const char *, SwoftySettingFn, void *) { return 0; }
+// The garage crew in a race is off by default since 0.76.4: this test is about the option turned on.
+int setting(const char *id, uint32_t type, SwoftySettingValue *out)
+{
+    if (strcmp(id, "garage_crew_in_race") || type != SWOFTY_SETTING_TOGGLE)
+        return 0;
+    out->type = type;
+    out->toggle = true;
+    return 1;
+}
 using tu::put;
 }
 
 int main()
 {
     SwoftyApi api{};
+    api.version = 4;
     api.log = tu::quiet_log;
+    api.setting = setting;
+    api.watch_setting = watch;
     swofty::api = &api;
     crew_diagnostics_active = true;
     reset_session();

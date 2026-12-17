@@ -151,9 +151,9 @@ int main()
     // The version the DLL logs is the manifest's.
     {
         std::string src = slurp_probe();
-        std::string want = "loaded version=" + std::string(m["version"].as_string()) + ",";
+        std::string want = "addon_version = \"" + std::string(m["version"].as_string()) + "\";";
         if (src.find(want) == std::string::npos)
-            fprintf(stderr, "the probe does not log %s\n", want.c_str());
+            fprintf(stderr, "the probe does not have %s\n", want.c_str());
         assert(src.find(want) != std::string::npos);
     }
 

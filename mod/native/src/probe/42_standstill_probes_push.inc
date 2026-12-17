@@ -107,6 +107,26 @@ void limp_watch_tick(double dt)
                 rpm, limp_state.load(), player_controller_flags.load(), player_pit.load(), player_rating.load());
 }
 
+// Your broken car stands in front of its box in a race and the game does not let it in (a double stack the addon cannot
+// see the end of, or anything else that keeps the box closed): it retires there after a while.
+void box_wait_retire(double dt)
+{
+    static double waited = 0;
+    constexpr double most = 25.0;
+    int speed = player_speed();
+    if (!player_broken || !keep_control || !retire_in_pit_box || player_pit.load() != 3 || retire_in.load() != -1.0 ||
+        practice_like() || speed > 2 ||
+        (player_controller_flags.load() & ((1u << 2) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 10) | (1u << 11)))) {
+        waited = 0;
+        return;
+    }
+    if (speed < 0 || (waited += dt) < most)  // no speed: paused, the time so far stays
+        return;
+    waited = 0;
+    swofty::log("[td-probe] retire: your broken car stood in front of its box for %.0f s, retiring there", most);
+    retire_in = 0.0;
+}
+
 void standstill_retire(double dt)
 {
     int speed = player_speed();

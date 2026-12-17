@@ -10,6 +10,16 @@
 // entrant's team stat id at +0x58 (swofty/game/entrants.hpp: EntrantRecord::team_stat_id; the same ids as the keys of the
 // R&D trees): (476 + row) << 16, see fm::row_family. The ids are stored as "slot:<row>" and read as a team family when a
 // plan is made. At most once a second until it works; the cars are there as soon as the failure scheduler has run.
+// The team row of an entrant's stat id, -1 for none: 476 + row for the 2026 cars' teams, the row itself for the 2025
+// cars' (0 Mercedes .. 9 Sauber; a 2025 race of 1.0.145 logged 3, 1, ... here and every car got the average rate).
+int team_row_of(uint32_t key)
+{
+    int id = int(key >> 16);
+    if (key & 0xffff)
+        return -1;
+    return id >= 476 && id <= 491 ? id - 476 : id <= 9 ? id : -1;
+}
+
 bool team_ids_from_memory()
 {
     if (team_ids_ready.load())
@@ -26,10 +36,10 @@ bool team_ids_from_memory()
     for_each_failure_obj([&](int v, uintptr_t obj) {
         uintptr_t rec = 0;
         uint32_t key = 0;
-        if (v < 0 || v >= 32 || !guarded_read(obj + 0x80, rec) || !rec || !guarded_read(rec + 0x58, key) || (key & 0xffff))
+        if (v < 0 || v >= 32 || !guarded_read(obj + 0x80, rec) || !rec || !guarded_read(rec + 0x58, key))
             return;
-        int row = int(key >> 16) - 476;
-        if (row < 0 || row > 15)
+        int row = team_row_of(key);
+        if (row < 0)
             return;
         ids[v] = "slot:" + std::to_string(row);
         keys[v] = key;

@@ -62,6 +62,9 @@
 #include <swofty/career.hpp>
 #pragma clang diagnostic pop
 
+// The addon's version for the log line at load; tests/manifest_presets_test.cpp checks it against swofty.json.
+constexpr const char *addon_version = "0.76.5";
+
 SWOFTY_SETTING(bool, keep_control, true);
 SWOFTY_SETTING(bool, rnd_reliability, true);  // 0.75.6: a team's finished Durability R&D lowers its failure rate (Career)
 SWOFTY_SETTING(bool, engine_off_sound, true);
@@ -97,7 +100,7 @@ SWOFTY_SETTING(std::string_view, damage_panel, "auto");
 SWOFTY_SETTING(bool, garage_push, true);
 SWOFTY_SETTING(bool, pit_retire_clearance, true);
 SWOFTY_SETTING(bool, ai_terminal_cleanup, true);  // 0.75.8: put AI wrecks the game never removes in their garage (issue #10)
-SWOFTY_SETTING(bool, garage_crew_in_race, true);
+SWOFTY_SETTING(bool, garage_crew_in_race, false);
 SWOFTY_SETTING(bool, retire_hotkey, true);
 SWOFTY_SETTING(std::string_view, retire_key, "F11");
 SWOFTY_SETTING(bool, crew_asset_diagnostics, false);

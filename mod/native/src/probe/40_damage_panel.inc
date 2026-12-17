@@ -178,6 +178,11 @@ void paint_damage_panel(SwoftyPaint *paint, void *)
         note(2, "your session is over: NOT_IN_SESSION");
         return;
     }
+    // The game updates your car every frame while it drives: no update means the pause menu, the flashback view or a replay.
+    if (uint64_t at = player_update_ms.load(); !at || GetTickCount64() > at + 500) {
+        note(4, "paused or a replay");
+        return;
+    }
     dicons::badge b[dicons::n_icons];
     int n = damage_badges(b, mode == "always");
     if (n == 0) {

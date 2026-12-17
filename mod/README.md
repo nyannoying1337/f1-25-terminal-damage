@@ -6,7 +6,7 @@ mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA 
 
 ## New in 0.76
 
-- **Suspension damage, rebuilt** (experimental option): how hard you hit decides it, no dice or timers. A light hit bends a corner, a medium one damages it (kerbs can then crack it), a heavy one breaks it, a very heavy one rips the wheel off. Nose and wing crashes count too (see Suspension damage from hits).
+- **Suspension damage, rebuilt** (experimental option): how hard you hit decides it, no dice or timers. A light hit bends a corner, a medium one damages it (kerbs can then crack it), a heavy one breaks it, a very heavy one destroys it. Nose and wing crashes count too (see Suspension damage from hits).
 - **New option *Suspension strength*:** Forgiving, Realistic (default) or Brutal.
 - **Race, broken corner (with suspension damage on): box, box.** Drive slowly into the pits this lap or the next instead of stopping within 20 seconds.
 - **Flashback after a crash in the pit lane:** a crash at the pit entry no longer blocks Instant Replay and flashbacks.
@@ -114,7 +114,7 @@ Picked in the game: reopen ADDON SETTINGS to see the changed options. Picked in 
 - **Engine (ICE) or gearbox:** no drive; the car rolls out.
 - **Turbo, MGU-K, MGU-H, battery or control electronics:** reduced power (30 % throttle in Realistic; option *Power with a broken turbo/ERS part*).
 - **A crash that breaks a corner:** the car usually cannot be driven. With **one** broken corner it may still crawl on with about a third of its power: a collapsed suspension 85 % at the front and 60 % at the rear, a front wheel coming loose 35 %. Never once the game tears the wheel off: that also stops the engine.
-- **Race, crawling on a broken corner:** STOP THE CAR. Pull over as soon as it is safe, or get to the pit lane. After 20 s of driving on track the car retires as unsafe. With *Suspension damage from hits* on: BOX, BOX instead. Drive slowly into the pits this lap or the next; the crew pushes the car into the garage and your race ends there. Stay out longer and the car retires.
+- **Race, crawling on a broken corner:** STOP THE CAR. Pull over as soon as it is safe, or get to the pit lane. After 20 s of driving on track the car retires as unsafe. With *Suspension damage from hits* on: BOX, BOX instead. Drive slowly into the pits this lap or the next; your race ends in your pit box. Stay out longer and the car retires.
 - **Practice and qualifying, crawling on a broken corner:** bring it back to the garage for a rebuild.
 - **Heavy aero or body damage** that the game calls terminal (front wing, sidepods, floor, rear wing, diffuser): the car keeps its drive. Race: pit by the end of the next lap or retire. Practice and qualifying: back to the garage, out for the session.
 - **Engine sound:** a failed engine goes silent at once; after terminal crash damage the engine dies after 3-6 s; a broken car standing still switches off after 6 s.
@@ -133,10 +133,10 @@ Picked in the game: reopen ADDON SETTINGS to see the changed options. Picked in 
 ## Retirement
 
 - **Pull over:** stand still for 10 s, on track or stranded in the pit lane.
-- **Your pit box (race):** no tyre stop; your crew pushes the car into the garage, then you retire.
+- **Your pit box (race):** no tyre stop; you retire there.
 - **Retire without damage:** radio menu Retire, pause menu Retire or Ctrl+Shift+F11, then pull over or box. The hotkey cancels the request while you are still on track.
 - After retiring, the parked car stays where it is instead of the AI driving it away.
-- **Flashbacks:** back before the damage, the car is whole again with full power.
+- **Flashbacks:** back before the damage, the car is whole again with full power. After a crash that rips a wheel off there is no flashback: the game's own rule stays, because a flashback there could crash the game.
 
 ## Red flags (FIA rules)
 
@@ -160,9 +160,9 @@ Picked in the game: reopen ADDON SETTINGS to see the changed options. Picked in 
 
 Turn on *Suspension damage from hits (experimental)*, then restart the game.
 
-- How hard you hit decides what happens, no dice and no timers. A light hit **bends** a corner (the car pulls to one side). A medium hit **damages** it; kerbs then wear a damaged corner down until it **cracks** and can break. A heavy hit **breaks** it: the car limps on that corner. A very heavy hit **rips the wheel off**.
+- How hard you hit decides what happens, no dice and no timers. A light hit **bends** a corner (the car pulls to one side). A medium hit **damages** it; kerbs then wear a damaged corner down until it **cracks** and can break. A heavy hit **breaks** it: the car limps on that corner. A very heavy hit **destroys** it: the car cannot be driven.
 - A hit on the nose, the front wing or the rear of the car reaches the nearest corners too. Scrapes, boards and normal kerbs do not break a healthy corner.
-- *Suspension strength*: **Realistic** (default): a hit straight into a wall at about 25 km/h breaks a corner, about 45 km/h rips the wheel off. **Forgiving** takes more, **Brutal** takes less. Needs a game restart.
+- *Suspension strength*: **Realistic** (default): a hit straight into a wall at about 25 km/h breaks a corner, about 45 km/h destroys it. **Forgiving** takes more, **Brutal** takes less. Needs a game restart.
 - The messages say what you feel and what to do: bent, damaged, cracked, broken.
 - Shown on the damage panel and the game's damage MFD page; repaired in the practice and qualifying garage; undone by a flashback.
 - **Using Heavier Damage?** They work together: while this option is on, the game's own suspension damage stays at stock on the cars it covers (your car; every car with the AI option), so Heavier Damage's *Suspension & wheel damage* does not add up with it. Heavier Damage's wing damage and its other settings stay.
@@ -197,7 +197,7 @@ Every part has its own option. Turn off only the part that gives you trouble for
 - No safety car HUD while your car is terminally damaged: the game shows it only to cars it does not count as terminally damaged.
 - A red flag during terminal damage can still cause AI or spectator camera issues.
 - AI cars with terminal damage stand where they stopped until the game takes them to their garage: about 15 seconds after a crash, up to two minutes after a failure the addon planned. If the game never does (it happened after flashbacks), the addon puts the car in its garage after two minutes on track or 30 seconds in the pit lane, never during a safety car or red flag.
-- A flashback during the box stop or the garage push is not fully tested in game.
+- A flashback during the box stop is not fully tested in game.
 - **Qualifying ICE replacement, Skip repairs and practice replacement timing: NOT TESTED, MIGHT BE BROKEN.**
 - A game update can switch parts of the addon off until it is updated.
 - Hiding pit equipment does not establish that all associated collision is removed.

@@ -141,7 +141,6 @@ std::atomic<int> confirmed_retired_vehicle{-1};
 std::atomic<unsigned> observed_pit_state[max_vehicles]{};
 
 uint64_t (*orig_set_controller)(void *, uint64_t, uint32_t, int32_t);
-uint64_t (*orig_pit_state_changed)(void *, void *);
 
 bool is_player(uint64_t vehicle)
 {

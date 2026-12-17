@@ -408,6 +408,14 @@ int main()
     memcpy(mgr + 0x198, &b, 8);
     gp_ai_failure_tick();
     assert(ai_fail_at[12] >= 1e17 && breakdown_request.load() == ((1u << 4) | (1u << 8)));
+    // 0.76.4: a car that is out already with terminal damage gets no failure on top.
+    susp::ai::terminal_seen = 1u << 8;
+    breakdown_request = 1u << 4;
+    ai_fail_at[8] = 31;
+    gp_ai_failure_tick();
+    assert(ai_fail_at[8] >= 1e17 && breakdown_request.load() == 1u << 4);
+    susp::ai::terminal_seen = 0;
+    breakdown_request = (1u << 4) | (1u << 8);
     // Nothing due (the next one in 10 minutes): nothing queued, the slot keeps its time.
     ai_fail_at[8] = 632;
     gp_ai_failure_tick();

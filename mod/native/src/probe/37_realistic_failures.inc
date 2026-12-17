@@ -120,6 +120,11 @@ void gp_ai_failure_tick()
         if (v == player || ai_fail_at[v] >= 1e17 || gp_clock < ai_fail_at[v])
             return;
         ai_fail_at[v] = 1e18;
+        if (v < 32 && ((susp::ai::terminal_seen.load() >> v) & 1)) {  // 0.76.4
+            swofty::log("[td-probe] gp failures: AI car %d is out already (terminal damage), its %s failure is dropped", v,
+                        fm::outcome_name(ai_fail_part[v]));
+            return;
+        }
         ai_failure_started = true;
         swofty::log("[td-probe] gp failures: AI car %d, %s fails", v, fm::outcome_name(ai_fail_part[v]));
         breakdown_part[v] = uint8_t(ai_fail_part[v]);

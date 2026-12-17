@@ -60,9 +60,11 @@ SWOFTY_WRAP(Ne_Post_BusMessage, uint64_t, void *bus, void *msg)
             crew.vtable = crew_event_vtable;
             crew.vehicle = vehicle;
             crew.request = crew_prepare_push;
-            if (spawn_crew) {
-                swofty::log("[td-probe] garage: dropped MessageCarEnteredPitLane of your broken car, the crew gets "
-                            "ready once the car reaches its box");
+            // A race has no garage crew to ask. With the option for one off (the default since 0.76.4) the car retires in
+            // its box (0.76.5: prepare_at_box was not set then, the game held the car in front of the box for good).
+            if (spawn_crew || !practice_like()) {
+                swofty::log("[td-probe] garage: dropped MessageCarEnteredPitLane of your broken car, %s",
+                            spawn_crew ? "the crew gets ready once the car reaches its box" : "it retires in its box");
                 pushing = true;
                 prepare_at_box = true;
                 return 0;

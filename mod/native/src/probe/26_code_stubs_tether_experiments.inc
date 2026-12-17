@@ -121,18 +121,21 @@ void hook_tether_distance_experiment()
     if (swofty::api->scan(".xtls",sig,&site)!=1 || !site) {
         swofty::log("[td-probe] tether distance experiment: signature unavailable; stock retained");return;
     }
-    uintptr_t base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-    uintptr_t vt=base+0x5bf9420,update=0;
+    const WheelPart &wheel=wheel_part();
     const uint8_t branch[]={0x0f,0x86,0x9f,0x01,0x00,0x00};
-    uintptr_t at=site+4;
-    if (!guarded_read(vt+0x68,update) || update!=base+0x4664080 ||
-        memcmp(reinterpret_cast<void *>(at),branch,sizeof branch)) return;
+    // Where the stock clamp rejoins: the next step of the update (it loads the part's +0x50 and +0x58).
+    const uint8_t rejoin_code[]={0x48,0x8b,0x46,0x50,0x48,0x8b,0x4e,0x58,0x48,0x39,0xc8};
+    uintptr_t at=site+4,rejoin=wheel.update+0x1307;
+    if (!wheel.vtable || site!=wheel.update+0xa7c || memcmp(reinterpret_cast<void *>(at),branch,sizeof branch) ||
+        memcmp(reinterpret_cast<void *>(rejoin),rejoin_code,sizeof rejoin_code)) {
+        swofty::log("[td-probe] tether distance experiment: the wheel update is another one; stock retained");return;
+    }
     auto *stub=alloc_near(at);if (!stub) return;
     emitter e{stub};
     // Original under-limit branch retains anchor/length updates at ca5.
     // Over-limit experiment rejoins at the SAME continuation used by the
     // stock hard clamp (ca0 -> 5387), not with its overwritten SIMD temporaries.
-    emit_tether_plane_stub(e,at+6,base+0x4665387,vt,at+6+0x19f,true);
+    emit_tether_plane_stub(e,at+6,rejoin,wheel.vtable,at+6+0x19f,true);
     bool installed=jump_to_stub(at,6,stub,e.p);
     swofty::log("[td-probe] tether distance experiment: installed=%d player only; joint and break cutoff retained; restart required",int(installed));
 }
@@ -150,16 +153,15 @@ void hook_tether_plane_experiment()
     if (swofty::api->scan(".xtls",sig,&site)!=1 || !site) {
         swofty::log("[td-probe] tether plane experiment: signature unavailable; stock retained"); return;
     }
-    uintptr_t base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-    uintptr_t vt=base+0x5bf9420, update=0;
-    // The signature spans 144664336..353; exact branch and vtable validation.
+    const WheelPart &wheel=wheel_part();
     uintptr_t at=site+0x12;
     const uint8_t branch[]={0x0f,0x86,0x03,0x01,0x00,0x00};
-    if (!guarded_read(vt+0x68,update) || update!=base+0x4664080 ||
-        memcmp(reinterpret_cast<void *>(at),branch,sizeof branch)) return;
+    if (!wheel.vtable || site!=wheel.update+0x2b6 || memcmp(reinterpret_cast<void *>(at),branch,sizeof branch)) {
+        swofty::log("[td-probe] tether plane experiment: the wheel update is another one; stock retained"); return;
+    }
     auto *stub=alloc_near(at);
     if (!stub) return;
-    emitter e{stub}; emit_tether_plane_stub(e,at+6,at+6+0x103,vt);
+    emitter e{stub}; emit_tether_plane_stub(e,at+6,at+6+0x103,wheel.vtable);
     bool installed=jump_to_stub(at,6,stub,e.p);
     swofty::log("[td-probe] tether plane experiment: installed=%d player only; physical tether retained; restart required",int(installed));
 }

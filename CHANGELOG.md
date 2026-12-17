@@ -1,3 +1,31 @@
+# Terminal Damage 0.76.5 beta
+
+Works with game version 1.0.145 (the December 2026 update). Everything from 0.76.4 is in this release.
+
+## Fixed
+
+- **Game version 1.0.145.** The update moved the code this addon reads. Taking the car away, the pit stop of a broken car, the garage and the crew work with the new version again.
+- **Suspension damage from hits.** It switched itself off with Swofty Launcher 1.12, because the launcher now uses the same place in the game. Both work side by side now.
+- **Your pit box in a race.** In 0.76.4 a broken car could stand in front of its box and never get in. It drives in again and retires there.
+- **Wheel tethers** (option for AI cars, issue #21). They switched themselves off after the update (*wheel vtable mismatch* in the log). The addon now finds these places in the game by itself, so the next update should not break them again.
+- **Failures per team with 2025 cars.** The addon could not tell the 2025 teams apart, so every car got the season's average failure chance. Each team has its own rate again.
+- **AI cars after a pause.** An AI car that had just broken down could vanish into its garage as soon as you left a long pause or the flashback view. Paused time no longer counts.
+- **Damage panel.** It is hidden in the pause menu and the flashback view.
+
+# Terminal Damage 0.76.4 beta
+
+A very heavy crash no longer rips the wheel off, because a flashback after that could crash the game. Everything from 0.76.3 is in this release.
+
+## Changed
+
+- **Suspension damage from hits: very heavy hits.** The corner is now destroyed but the wheel stays on. The car still cannot be driven.
+- **Your pit box in a race.** A broken car retires in its box. The crew no longer pushes it into the garage (hidden option, now off by default).
+
+## Fixed
+
+- **Flashback after the game itself rips a wheel off.** The game refuses it, and the addon now leaves it at that, because the flashback could crash the game.
+- **AI failures.** A car that is already out with terminal damage no longer gets a second, mechanical failure.
+
 # Terminal Damage 0.76.3 beta
 
 The addon is now off in Time Trial. Everything from 0.76.2 is in this release.

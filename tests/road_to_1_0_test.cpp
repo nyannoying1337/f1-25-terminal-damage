@@ -765,6 +765,30 @@ int main()
         // 0.76, the suspension model on: no dice. A collapsed corner (2) limps, a wheel off (3 and up) does not.
         assert(limp_chance_model(0) == 100 && limp_chance_model(2) == 100);
         assert(limp_chance_model(3) == 0 && limp_chance_model(4) == 0 && limp_chance_model(5) == 0);
+        // 0.76.4: a corner a very heavy hit destroyed keeps its wheel (state 2 like a collapsed one) but never limps,
+        // and a limp ends when a hit destroys the corner it limps on.
+        reset_session();
+        susp::model.c[2].collapsed = susp::model.c[2].off = true;
+        corners = 2u << 6;
+        decide_limp(lc);
+        assert(susp::wrecked_corners() == 1u << 2 && limp_state.load() == 0);
+        susp::model = susp::new_model();
+        reset_session();
+        susp::model.c[2].collapsed = true;
+        decide_limp(lc);
+        assert(limp_state.load() == 1 && limp_corner.load() == 2);
+        susp::model.c[2].off = true;
+        for (int i = 0; i < 30 && limp_state.load() == 1; ++i) {
+            decide_limp(lc);
+            if (limp_state.load() == 1)
+                Sleep(50);
+        }
+        assert(limp_state.load() == 0);
+        susp::model = susp::new_model();
+        // Team rows of the entrants' stat ids: the 2026 cars count from 476, the 2025 cars from 0 (1.0.145 log values).
+        assert(team_row_of(476u << 16) == 0 && team_row_of(491u << 16) == 15 && team_row_of(492u << 16) == -1);
+        assert(team_row_of(0x00030000) == 3 && team_row_of(0) == 0 && team_row_of(9u << 16) == 9);
+        assert(team_row_of(10u << 16) == -1 && team_row_of(0x00030001) == -1);
         // Limping on a collapsed rear corner: the wheel there comes off (state 4), the limp ends.
         reset_session();
         susp::model.c[1].collapsed = true;
@@ -1197,6 +1221,32 @@ int main()
         reset_session();
     }
 
+    // ---- 0.76.5: the collision hook is the core's wrap (the 1.12 core wraps the function itself) ----
+    {
+        static unsigned passed;
+        passed = 0;
+        auto *old_resolve = api.resolve;
+        unsigned registered = 0;
+        for (auto *n = swofty::detail::mixins; n; n = n->next)
+            if (n->m.target && !strcmp(n->m.target, "Car_SuspensionDamage_OnCollision")) {
+                ++registered;
+                assert(n->m.kind == SWOFTY_MIXIN_WRAP && n->m.handler == reinterpret_cast<void *>(&susp::hit_wrap));
+                assert(n->m.orig == reinterpret_cast<void **>(&susp::hit_next));
+            }
+        assert(registered == 1);
+        susp::hit_next = +[](void *, void *) -> uint64_t { ++passed; return 0x55; };
+        auto *old_hit = susp::orig_hit;
+        susp::orig_hit = nullptr;
+        alignas(16) uint8_t component[0x200]{}, contact[0x80]{};
+        assert(susp::hit_wrap(component, contact) == 0x55 && passed == 1);  // the option is off: straight to the game
+        api.resolve = +[](const char *) { return uintptr_t(1); };
+        assert(susp::install_hit_hook() && susp::orig_hit == susp::hit_chain);
+        assert(susp::hit_wrap(component, contact) == 0x55 && passed == 2);  // once, through the addon's handler
+        api.resolve = old_resolve;
+        susp::orig_hit = old_hit;
+        susp::hit_next = nullptr;
+    }
+
     // ---- 0.75.10: the pit status hook is the core's wrap, so another addon's wrap cannot hide it ----
     // A friend's log (2026-11-06 20:34): the Spectator HUD had wrapped Game_Pitlane_SetVehicleStatus before this addon
     // loaded, the byte signature found 0 hits, pit_lane_system stayed 0 and practice_like() was false in every
@@ -1257,6 +1307,38 @@ int main()
         assert(forwarded == 3 && last_vehicle == 7 && last_status == 1 && exit_check_at.load() != 0);
         pit_status_wrap(lane, 4, 3);  // another car is not touched
         assert(forwarded == 4 && last_vehicle == 4 && last_status == 3);
+        // What the game stores reaches the pit logic (0.76.5): the player's state, and every car's for the box clearance. A
+        // call that changes nothing says nothing, and a change made inside another is told once, as the newer one.
+        {
+            static uint8_t *cell;
+            static bool nested;
+            cell = entry;
+            car_dead = false;
+            put(entry, 4, uint32_t(1));
+            player_pit = 1;
+            pit_status_next = +[](void *system, uint8_t vehicle, uint32_t status) -> uint64_t {
+                put(cell, 4, status);
+                if (nested) {
+                    nested = false;
+                    pit_status_wrap(system, vehicle, 4);
+                }
+                return 0x77;
+            };
+            captured_lines.clear();
+            assert(pit_status_wrap(lane, 7, 2) == 0x77 && player_pit == 2 && observed_pit_state[7] == 3);
+            assert(captured_count("pit state vehicle=7 -> 2 EnteringPitLane") == 1);
+            pit_status_wrap(lane, 7, 2);
+            assert(captured_count("pit state vehicle=7") == 1);
+            nested = true;
+            pit_status_wrap(lane, 7, 3);
+            assert(player_pit == 4 && captured_count("pit state vehicle=7") == 2);
+            human[7] = false;  // an AI car: noted, not the player's
+            pit_status_wrap(lane, 7, 14);
+            assert(player_pit == 4 && observed_pit_state[7] == 15);
+            human[7] = true;
+            player_pit = 1;
+            forwarded = 4;
+        }
         // The old signature in, the next function out: no next function (the wrap is not installed) forwards nothing.
         pit_status_next = nullptr;
         assert(pit_status_chain(lane, 7, 9) == 0 && forwarded == 4);

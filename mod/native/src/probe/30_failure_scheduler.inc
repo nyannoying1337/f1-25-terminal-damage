@@ -32,6 +32,7 @@ bool hook_failure_planner()
 // the chance check before the scheduler runs, "realistic" (the default) clears the failures it rolled afterwards,
 // "breakdown" arms the player's.
 void (*orig_failure_scheduler)(void *) = nullptr;
+uintptr_t failure_scheduler_at = 0;  // the scheduler itself (hook_failure_scheduler)
 int choice_int(std::string_view v, int fallback);
 // The game's race length (re/game-failure-scheduler.md, code 0x1409b9d86): settings = [[[mgr+8]+0x10]+0x1a8], byte +8
 // the race-length index (0-12, the scheduler's tables are indexed by it), dword +0xdf0 ^ +0xdf8 the lap count N the
@@ -67,9 +68,10 @@ void on_failure_scheduler(void *self)
         // Experimental "native" mode: the scheduler rolls three Mersenne Twister numbers per car at session start; the
         // first one (stored at entry+8) is the threshold the failure chance has to beat. Storing 0.0 instead of the
         // roll (vmovss [rbx+8],xmm0 -> xmm8, which is zero) makes the game's own scheduler register a failure.
-        // Both sites are fixed addresses of this build: check the whole instruction (C5 FA 11 43 08 vmovss [rbx+8],
-        // xmm0; 0F 86 C0 FE FF FF jbe), so another build's code is never written.
-        static uint8_t *patch = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + 0x9b9d27);
+        // Both sites are offsets into the scheduler (the same in 1.0.141 and 1.0.145): check the whole instruction
+        // (C5 FA 11 43 08 vmovss [rbx+8], xmm0; 0F 86 C0 FE FF FF jbe), so another build's code is never written.
+        static uint8_t none[8] = {};  // no scheduler address: nothing matches, nothing is written
+        static uint8_t *patch = failure_scheduler_at ? reinterpret_cast<uint8_t *>(failure_scheduler_at + 0x287) : none + 1;
         bool want = mode == "native";
         DWORD old = 0;
         bool vmovss = patch[-1] == 0xC5 && patch[1] == 0x11 && patch[2] == 0x43 && patch[3] == 0x08;
@@ -79,9 +81,9 @@ void on_failure_scheduler(void *self)
             FlushInstructionCache(GetCurrentProcess(), patch, 1);
             swofty::log("[td-probe] failure scheduler: threshold roll %s", want ? "forced to 0 (native test)" : "restored");
         }
-        // Also skip the "chance > threshold" branch (jbe 0x1409bb3bf) so a record is registered even when the chance is 0
+        // Also skip the "chance > threshold" branch (jbe) so a record is registered even when the chance is 0
         // at race start (no race-length data in Grand Prix).
-        static uint8_t *branch = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + 0x9bb4f9);
+        static uint8_t *branch = failure_scheduler_at ? reinterpret_cast<uint8_t *>(failure_scheduler_at + 0x1a59) : none;
         static uint8_t saved[6] = {};
         static bool have_saved = false;
         constexpr uint8_t jbe[6] = {0x0F, 0x86, 0xC0, 0xFE, 0xFF, 0xFF};
@@ -167,8 +169,12 @@ void on_failure_scheduler(void *self)
 bool hook_failure_scheduler()
 {
     constexpr uint8_t prologue[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x28, 0x02, 0x00, 0x00};
-    return detour("AI failure scheduler", "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 28 02 00 00 C5 78 29 BC 24 10 02 00 00 C5 78 29 B4 24 00 02 00 00 C5 78 29 AC 24 F0 01 00 00 C5 78 29 A4 24 E0 01 00 00 C5 78 29 9C 24 D0 01 00 00 C5 78 29 94 24 C0 01 00 00 C5 78 29 8C 24 B0 01 00 00 C5 78 29 84 24 A0 01 00 00 C5 F8 29 BC 24 90 01 00 00 C5 F8 29 B4 24 80 01 00 00 80 B9 09 01 00 00 00 0F 84 63 21 00 00 48 89 CF 48 8B 41",
-                  prologue, sizeof prologue, reinterpret_cast<void *>(&on_failure_scheduler),
+    constexpr const char *sig =
+        "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 28 02 00 00 C5 78 29 BC 24 10 02 00 00 C5 78 29 B4 24 00 02 00 00 C5 78 29 AC 24 F0 01 00 00 C5 78 29 A4 24 E0 01 00 00 C5 78 29 9C 24 D0 01 00 00 C5 78 29 94 24 C0 01 00 00 C5 78 29 8C 24 B0 01 00 00 C5 78 29 84 24 A0 01 00 00 C5 F8 29 BC 24 90 01 00 00 C5 F8 29 B4 24 80 01 00 00 80 B9 09 01 00 00 00 0F 84 63 21 00 00 48 89 CF 48 8B 41";
+    uintptr_t at = 0;
+    if (swofty::api->scan(".xtls", sig, &at) == 1)
+        failure_scheduler_at = at;
+    return detour("AI failure scheduler", sig, prologue, sizeof prologue, reinterpret_cast<void *>(&on_failure_scheduler),
                   reinterpret_cast<void **>(&orig_failure_scheduler));
 }
 

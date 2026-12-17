@@ -90,7 +90,7 @@ void hook_crew_states()
         snprintf(sig + i * 3, 4, "%02X ", unsigned(uint8_t(first_name[i])));
     sig[sizeof first_name * 3 - 1] = 0;
     uintptr_t name = 0;
-    int n = swofty::api->scan(".xtext", sig, &name);
+    int n = scan_game_data(sig, &name);
     if (n != 1 || !name) {
         swofty::log("[td-probe] crew states: name has %d hits, not hooked", n);
         return;

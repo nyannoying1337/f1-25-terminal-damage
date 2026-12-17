@@ -275,6 +275,20 @@ int main()
     assert(calls == 0 && ai_watch_still_since[ai].load() == 0);
     put(w.car, 0x558, tu::addr(w.physics.data()));
 
+    // ---- paused time does not count: the clock runs on while the game updates no car ----
+    begin(w);
+    w.step(10'000);
+    ai_watch_still_since[ai] = T0 + 5'000;
+    ai_watch_skip_pause(ai, T0 + 10'000, T0 + 11'000);  // the next look a second later: nothing moves
+    assert(ai_watch_since[ai].load() == T0 && ai_watch_still_since[ai].load() == T0 + 5'000);
+    ai_watch_skip_pause(ai, T0 + 10'000, T0 + 611'000);  // a ten minute pause
+    assert(ai_watch_since[ai].load() == T0 + 600'000 && ai_watch_still_since[ai].load() == T0 + 605'000);
+    w.step(612'000);
+    assert(calls == 0 && !asked());
+    begin(w);
+    ai_watch_skip_pause(ai, T0 - 60'000, T0 + 1'000);  // this watch began after the last look (an older one of the car)
+    assert(ai_watch_since[ai].load() == T0);
+
     // ---- never the player's car, never without the pit lane system ----
     begin(w);
     assert(!send_ai_car_to_garage(player) && calls == 0);

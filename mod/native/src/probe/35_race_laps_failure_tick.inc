@@ -5,7 +5,7 @@
 // Textual fragment of terminal_damage_probe.cpp: included there, in order, inside the anonymous
 // namespace. It is not a standalone header; it uses what the fragments before it define.
 
-// Lap (0-based) the game counts for the player, read like the failure update does (getter 0x46046a0 with the failure
+// Lap (0-based) the game counts for the player, read like the failure update does (a getter with the failure
 // object's car lookup). -1 when it cannot be read.
 int game_lap() { return game_lap_of(failure_planner_obj.load()); }
 // The lap (0-based) of the car whose failure object this is.
@@ -23,16 +23,15 @@ int game_lap_of(uintptr_t obj)
         }
         return -1;
     }
-    // A fixed address of this build: call it only when its first instructions match (push rsi; sub rsp, 0x20;
-    // movzx r8d, dl; mov rax, [rcx+0x38]).
+    // The getter by its code: bounds check of the car's entry in [rcx+0x38, +0x40), then entry+0x30 (its twin right after
+    // it returns entry+0xc8).
     static const auto getter = [] {
-        constexpr uint8_t prologue[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x44, 0x0F, 0xB6, 0xC2, 0x48, 0x8B, 0x41, 0x38};
-        uintptr_t at = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + 0x46046a0;
-        uint8_t code[sizeof prologue] = {};
-        bool ok = guarded_copy(at, code, sizeof code) && !memcmp(code, prologue, sizeof prologue);
-        if (!ok)
-            swofty::log("[td-probe] game failure: lap getter not found (other game build?), the 10 min fallback applies");
-        return ok ? reinterpret_cast<uintptr_t (*)(uint64_t, uint32_t)>(at) : nullptr;
+        uintptr_t at = 0;
+        int n = swofty::api->scan(".xtls", "56 48 83 EC 20 44 0F B6 C2 48 8B 41 38 4C 8B 49 40 49 29 C1 49 C1 F9 03 4D 39 C1 "
+                                           "76 12 4A 8B 34 C0 48 85 F6 74 7C 48 83 C6 30", &at);
+        if (n != 1)
+            swofty::log("[td-probe] game failure: lap getter has %d hits (other game build?), the 10 min fallback applies", n);
+        return n == 1 ? reinterpret_cast<uintptr_t (*)(uint64_t, uint32_t)>(at) : nullptr;
     }();
     if (!getter)
         return -1;

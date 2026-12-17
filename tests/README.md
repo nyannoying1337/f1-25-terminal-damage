@@ -8,6 +8,7 @@ builds without a compiler warning and exits with code 0. A failed `assert` abort
 From the repository root, in PowerShell:
 
     powershell -NoProfile -File tests\run_tests.ps1
+    tests/run_tests.sh                                     # Linux, with zig 0.15.2 and wine
 
 It builds every test in parallel (`zig c++ -std=c++23 -O1 -Wall -Wextra`, zig 0.15.2 from `.tools`), runs them from the
 repository root, prints `pass=N fail=M` and exits 1 on a failure. Nothing is written into the repository.
