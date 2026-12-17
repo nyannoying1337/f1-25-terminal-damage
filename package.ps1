@@ -64,6 +64,9 @@ Copy-Item "$PSScriptRoot\mod\assets\radio\speech_recognition_voice_true.xml" "$s
 Copy-Item "$PSScriptRoot\mod\assets\radio\speech_recognition_voice_false.xml" "$stage\assets\radio"
 New-Item -ItemType Directory -Force "$stage\ops" | Out-Null
 Copy-Item "$PSScriptRoot\mod\ops\radio-probe-assets.json" "$stage\ops"
+Copy-Item "$PSScriptRoot\mod\assets\text.json" "$stage\assets"
+New-Item -ItemType Directory -Force "$stage\erp" | Out-Null
+Copy-Item "$PSScriptRoot\mod\erp\td_*" "$stage\erp"
 # swofty.json at the zip root and forward slashes, as the Swofty addon registry expects.
 $out = Join-Path $PSScriptRoot "dist\terminal-damage-$ver.zip"
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null

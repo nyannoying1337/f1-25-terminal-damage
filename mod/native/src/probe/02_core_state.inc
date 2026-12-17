@@ -153,6 +153,8 @@ gearbox_decline_state gearbox_decline;
 std::atomic<float> decline_shift_scale{0.0f};
 void start_gearbox_decline(double length, int path);
 // Damage panel (issue #15): values the game and frame threads publish for the render thread.
+// The game's own suspension damage of your car, 2 bits per corner like susp::corner_view (read_game_suspension).
+std::atomic<uint32_t> game_corner_view{0};
 std::atomic<float> shown_shift_scale{0.0f};  // slow shifts in force (times the shift time), 0 none
 std::atomic<int> shown_missing_gear{11};     // gearbox +0x664, 11 = none
 std::atomic<int> shown_warning{-1};          // fm::Outcome whose warning signs run, -1 none

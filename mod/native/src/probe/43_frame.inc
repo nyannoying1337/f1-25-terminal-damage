@@ -159,6 +159,7 @@ void on_frame(double dt, void *)
         welcome_tick(GetTickCount64());
         apply_engine_kill();
         apply_game_suspension_layers();
+        native_panel_tick(GetTickCount64());
     }
     if (session_ended)
         return;

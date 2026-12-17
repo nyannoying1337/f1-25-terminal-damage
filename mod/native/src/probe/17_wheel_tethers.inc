@@ -96,6 +96,27 @@ void on_wheel_detach(void *self, uint8_t notify)
             unsigned(vehicle),int(restored),1,int(live_body!=0),int(live_connection!=0),unsigned(live_active));
 }
 
+// The detach function through the core's wrap, as the suspension hit hook (suspension_damage.hpp): an addon that uses the
+// core's Car_WheelPart_Detach (Contact Physics' loose wheels) changes its first bytes before this addon loads, so the
+// signature below found 0 hits and the tether options were off. The signature stays for a core without the binding.
+void (*wheel_detach_next)(void *, uint8_t) = nullptr;  // the next wrap or the game's function, filled by the core
+void wheel_detach_chain(void *self, uint8_t notify)
+{
+    if (wheel_detach_next) wheel_detach_next(self,notify);
+}
+void wheel_detach_wrap(void *self, uint8_t notify)
+{
+    if (orig_wheel_detach) on_wheel_detach(self,notify);
+    else wheel_detach_chain(self,notify);  // no tether option is on: the game's own only
+}
+const ::swofty::detail::mixin wheel_detach_mixin{"Car_WheelPart_Detach", SWOFTY_MIXIN_WRAP, 0,
+                                                 reinterpret_cast<void *>(&wheel_detach_wrap),
+                                                 reinterpret_cast<void **>(&wheel_detach_next)};
+uintptr_t wheel_detach_core()  // the function when the core wraps it for this addon, else 0
+{
+    return wheel_detach_next && swofty::api->resolve ? swofty::api->resolve("Car_WheelPart_Detach") : 0;
+}
+
 void configure_player_wheels(std::string_view mode)
 {
     wheel_tether_test=mode=="loose";
@@ -116,7 +137,9 @@ const WheelPart &wheel_part()
         constexpr const char *sig=
             "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 38 03 00 00 C5 78 29 BC 24 20 03 00 00 C5 78 29 B4 24 10 03 00 00 C5 78 29 AC 24 00 03 00 00 C5 78 29 A4 24 F0 02 00 00 C5 78 29 9C 24 E0 02 00 00 C5 78 29 94 24 D0 02 00 00 C5 78 29 8C 24 C0 02 00 00 C5 78 29 84 24 B0 02 00 00 C5 F8 29 BC 24 A0 02 00 00 C5 F8 29 B4 24 90 02 00 00 48 83 79 40 00 74 6E";
         uintptr_t at=0,slot=0,update=0;
-        int n=swofty::api->scan(".xtls",sig,&at);
+        int n=1;
+        at=wheel_detach_core();
+        if (!at) n=swofty::api->scan(".xtls",sig,&at);
         if (n!=1 || !at) {
             swofty::log("[td-probe] tether options: wheel detach signature has %d hits",n);
             return w;
@@ -167,7 +190,12 @@ void hook_wheel_tether_test()
     ai_wheel_tethers_active=bool(ai_wheel_tethers);
     tether_collision_active=collision && wheel_joint_vtable;
     if (!wheel_tether_test_active && !ai_wheel_tethers_active && !tether_collision_active) return;
-    if (!detour_at("wheel tether options",wheel.detach,prologue,sizeof prologue,
+    bool core=wheel.detach==wheel_detach_core();
+    if (core) {
+        orig_wheel_detach=wheel_detach_chain;
+        swofty::log("[td-probe] hooked wheel tether options through the core's wrap (Car_WheelPart_Detach)");
+    }
+    if (!core && !detour_at("wheel tether options",wheel.detach,prologue,sizeof prologue,
                    reinterpret_cast<void *>(&on_wheel_detach),reinterpret_cast<void **>(&orig_wheel_detach))) {
         wheel_tether_test_active=false;
         ai_wheel_tethers_active=false;

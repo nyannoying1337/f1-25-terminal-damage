@@ -97,6 +97,7 @@ void reset_race_faults()
     rear_brake_factor = 1.0f;
     radio_pending = 0;
     shown_shift_scale = 0.0f;
+    game_corner_view = 0;
     shown_missing_gear = 11;
     shown_warning = -1;
     shown_decline_stage = -1;

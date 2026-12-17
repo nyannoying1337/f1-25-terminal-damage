@@ -170,9 +170,40 @@ int main()
         assert(gp_at > gp_clock);
         assert(gp_warn.outcome >= 0 && gp_warn.outcome < fm::n_outcomes);
         fm::Warning w = fm::warning_of(gp_warn.outcome);
-        if (gp_warn.warn_at < 1e17)
-            assert(gp_at - gp_warn.warn_at <= w.max_lead_s + 1e-6);
+        assert(gp_at >= fm::quiet_start_s);
+        if (gp_warn.warn_at < 1e17) {
+            assert(gp_warn.warn_at >= fm::quiet_start_s);
+            assert(gp_at - gp_warn.warn_at >= w.min_lead_s - 1e-6 && gp_at - gp_warn.warn_at <= w.max_lead_s + 1e-6);
+        }
         assert(gp_warn.outcome != fm::suspension || gp_warn.warn_at >= 1e17);
+    }
+
+    // ---- When it starts (0.77.0): nothing in the opening lap, then even. An 8-minute race in fifths of its time after
+    // the quiet start, counting what the driver notices first (the warning signs, else the failure) ----
+    {
+        int fifth[5]{}, n = 0;
+        for (int i = 0; i < 400000; ++i) {
+            gp_clock = 20;
+            gp_at = -1;
+            gp_plan_realistic();
+            double at = gp_warn.warn_at < 1e17 ? gp_warn.warn_at : gp_at;
+            assert(at >= fm::quiet_start_s);
+            if (at < 480) {
+                ++fifth[std::min(4, int((at - fm::quiet_start_s) / (480 - fm::quiet_start_s) * 5))];
+                ++n;
+            }
+        }
+        assert(n > 500);
+        for (int f : fifth)
+            assert(std::abs(f - n / 5.0) < 5.0 * std::sqrt(n / 5.0));
+        gp_fault_at = -1;
+        gp_fault_tick();
+        assert(gp_fault_at >= fm::quiet_start_s);
+        gp_fault_at = -1;
+        // AI cars: never two within ai_gap_s, each car keeps its place in the order, "never" stays never.
+        double t[5] = {700, 100, 110, 1e18, 260}, *p[5] = {&t[0], &t[1], &t[2], &t[3], &t[4]};
+        fm::space_out(p, 5);
+        assert(t[1] == 100 && t[2] == 250 && t[4] == 400 && t[0] == 700 && t[3] == 1e18);
     }
 
     // ---- Partial failures: shares add up, the V8 era has no ERS modes, durations make sense ----

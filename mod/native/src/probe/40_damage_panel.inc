@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Terminal-Damage-Attribution-1.0
 //
-// The damage panel overlay.
+// What the damage panel shows, and the overlay that draws it when the game's own HUD cannot (40b_native_panel.inc).
 //
 // Textual fragment of terminal_damage_probe.cpp: included there, in order, inside the anonymous
 // namespace. It is not a standalone header; it uses what the fragments before it define.
@@ -78,6 +78,10 @@ int damage_badges(dicons::badge *out, bool all)
     for (int i = 0; i < 4; ++i)
         if (((corners >> (2 * i)) & 3) == 3)
             collapsed |= 1u << i;
+    // The game's own damage of a corner counts as well (Contact Physics writes there): the worse of the two.
+    for (uint32_t own = game_corner_view.load(), i = 0; i < 4; ++i)
+        if (uint32_t g = (own >> (2 * i)) & 3; g > ((corners >> (2 * i)) & 3))
+            corners = (corners & ~(3u << (2 * i))) | (g << (2 * i));
     bool limping = limp_state.load() == 1;
     uint32_t crash = broken_corners(crash_corners.load(), collapsed);
     int worst = fine;
@@ -146,53 +150,3 @@ struct overlay_pen {
         ov::text(p, x, y, st, s);
     }
 };
-
-void paint_damage_panel(SwoftyPaint *paint, void *)
-{
-    namespace ov = swofty::overlay;
-    // One log line whenever the panel changes between drawing and not drawing, and why (0.75.5: a Career test showed
-    // no panel after an engine failure and the log could not say why). Render thread only.
-    static int last_state = -1;
-    auto note = [&](int state, const char *what, int tiles = 0, float x = 0, float y = 0, float scale = 0) {
-        if (state == last_state)
-            return;
-        last_state = state;
-        if (state == 5)
-            swofty::log("[td-probe] damage panel: drawing %d tile(s) at x %.0f y %.0f, scale %.2f", tiles, double(x),
-                        double(y), double(scale));
-        else
-            swofty::log("[td-probe] damage panel: not drawing (%s)", what);
-    };
-    std::string_view mode = damage_panel;
-    if (mode == "off") {
-        note(0, "the option is off");
-        return;
-    }
-    if (session_ended || player_vehicle.load() < 0) {
-        note(1, session_ended ? "no session" : "your car is not known yet");
-        return;
-    }
-    // The session is over for you (NOT_IN_SESSION: finished or retired, the results and the replays after them):
-    // no panel (0.51.124: it stayed up after the finish and over the replay).
-    if (player_controller_flags.load() & (1u << 3)) {
-        note(2, "your session is over: NOT_IN_SESSION");
-        return;
-    }
-    // The game updates your car every frame while it drives: no update means the pause menu, the flashback view or a replay.
-    if (uint64_t at = player_update_ms.load(); !at || GetTickCount64() > at + 500) {
-        note(4, "paused or a replay");
-        return;
-    }
-    dicons::badge b[dicons::n_icons];
-    int n = damage_badges(b, mode == "always");
-    if (n == 0) {
-        note(3, "nothing wrong with the car");
-        return;
-    }
-    // Top right, under the lap timing box (21 % down the safe area).
-    ov::Rect safe = ov::safe_area(paint);
-    overlay_pen pen{paint};
-    float x = safe.x + safe.w, y = safe.y + safe.h * 0.21f, scale = ov::ui_scale(paint);
-    note(5, "", n, x, y, scale);
-    dicons::draw_panel(pen, x, y, scale, b, n);
-}

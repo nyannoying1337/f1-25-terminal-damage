@@ -92,6 +92,25 @@ inline double seconds_until_failure(const Season &e, double u, double scale = 1.
     return -std::log(u) / h;
 }
 
+// Where the trouble starts (0.77.0). The first quiet_start_s of driving, about the opening lap, stay free of failures,
+// warning signs and partial faults. After that the moment a part starts to go wrong is spread evenly: with warning
+// signs that is their start, and the part fails at their end. Before, the failure was spread evenly and the signs were
+// counted back from it; those that would have begun before the start all came 20 s into the race (a 2026 car in an
+// 8-minute race: 39 % of everything in the first fifth of it, 25 % at that one moment).
+inline constexpr double quiet_start_s = 90.0;
+inline double quiet_left(double clock) { return std::fmax(0.0, quiet_start_s - clock); }
+
+// Two AI failures at least this far apart (seconds of driving): the later one moves back. at[0..n) are the times of
+// the cars in the race; 1e17 and more is never.
+inline constexpr double ai_gap_s = 150.0;
+inline void space_out(double **at, int n)
+{
+    std::sort(at, at + n, [](const double *a, const double *b) { return *a < *b; });
+    for (int i = 1; i < n; ++i)
+        if (*at[i] < 1e17)
+            *at[i] = std::fmax(*at[i], *at[i - 1] + ai_gap_s);
+}
+
 // Pick the failing part for a uniform random number u in [0, 1).
 inline int pick_outcome(const Era &e, double u)
 {
@@ -333,7 +352,7 @@ inline int pick_fault(const FaultEra &e, double u)
 }
 
 // Fixed-chance modes (10-50 %, 0.51.117): the chance is for the whole race and the failure comes anywhere between 5 %
-// and 95 % of its laps. Before, it always came within the first 15 minutes of driving: a 3-lap race rarely got one, a
+// and 95 % of its laps, never in the first lap of a race of three laps or more (0.77.0). Before, it always came within the first 15 minutes of driving: a 3-lap race rarely got one, a
 // full race always early. The point as a lap (0-based) and the share of that lap; lap -1 without a lap count.
 struct RacePoint {
     int lap = -1;
@@ -344,7 +363,8 @@ inline RacePoint race_point(double u, int total_laps)
     RacePoint r;
     if (total_laps <= 0)
         return r;
-    double x = (0.05 + 0.9 * std::clamp(u, 0.0, 1.0)) * total_laps;
+    double from = total_laps >= 3 ? std::fmax(1.0, 0.05 * total_laps) : 0.05 * total_laps;
+    double x = from + (0.95 * total_laps - from) * std::clamp(u, 0.0, 1.0);
     r.lap = std::min(int(x), total_laps - 1);
     r.in_lap = std::clamp(x - r.lap, 0.0, 1.0);
     return r;

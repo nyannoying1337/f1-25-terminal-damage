@@ -1,3 +1,18 @@
+# Terminal Damage 0.77.0 beta
+
+## Changed
+
+- **Damage panel: now part of the game's own HUD.** The game draws it, in its own font. Move it, resize it or turn it off in the game's HUD customisation, where it is called Car Status.
+- **Two looks.** One like the game's HUD and one like Project Halo. The new option *Damage status panel: look* is on Auto: Project Halo's look while that addon is on, else the game's.
+- **Easier to read.** The panel names the broken part and shows in colour how bad it is. The small values (percent, gear, corner) are gone.
+- **Random failures are spread out.** In short races many of them came right after the start: every failure whose warning signs should have begun before the race began 20 seconds into it, all at once. Now the first 90 seconds stay free of failures and warning signs, and after that they come evenly over the race. Two AI cars no longer fail within two and a half minutes of each other. With a fixed chance (10 to 50 %), your car no longer fails in the first lap of a race of three laps or more. Very short races see a few failures less than before.
+- **Swofty Launcher 1.9.57 and Swofty core 0.2.13** or newer are now needed. That launcher is the first that supports F1 25 1.0.145.
+
+## Fixed
+
+- **Suspension damage from Contact Physics on the panel.** Car hits and hard landings that only damaged your suspension did not show, and a broken corner showed about a second late. Now you see both at once: yellow, orange, then red. The same goes for the game's own suspension damage.
+- **Wheel options together with Contact Physics.** *Player wheel behavior* and *Loose AI wheels* switched themselves off while Contact Physics was on, because both use the same place in the game. They work side by side now.
+
 # Terminal Damage 0.76.5 beta
 
 Works with game version 1.0.145 (the December 2026 update). Everything from 0.76.4 is in this release.

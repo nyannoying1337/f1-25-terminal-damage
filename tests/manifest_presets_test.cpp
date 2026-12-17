@@ -430,12 +430,12 @@ int main()
         api.career = nullptr;
     }
 
-    // Fixed-chance failures by laps: between 5 % and 95 % of the race, never past its last lap.
+    // Fixed-chance failures by laps: between 5 % and 95 % of the race, never past its last lap, never in lap 1 of 3+.
     {
         fm::RacePoint a = fm::race_point(0.0, 20), b = fm::race_point(1.0, 20), c = fm::race_point(0.5, 3);
         assert(a.lap == 1 && std::fabs(a.in_lap - 0.0) < 1e-9);  // 5 % of 20 laps: the start of lap 2
         assert(b.lap == 19 && std::fabs(b.in_lap - 0.0) < 1e-9);  // 95 %: the start of lap 20
-        assert(c.lap == 1 && std::fabs(c.in_lap - 0.5) < 1e-9);  // half of 3 laps: the middle of lap 2
+        assert(c.lap == 1 && std::fabs(c.in_lap - 0.925) < 1e-9);  // 3 laps: halfway between lap 2's start and 95 %
         assert(fm::race_point(0.5, 0).lap == -1);
         fm::RacePoint d = fm::race_point(1.0, 1);
         assert(d.lap == 0 && d.in_lap <= 1.0);
@@ -443,7 +443,7 @@ int main()
             for (double u = 0; u <= 1.0; u += 0.01) {
                 fm::RacePoint p = fm::race_point(u, laps);
                 double at = (p.lap + p.in_lap) / laps;
-                assert(p.lap >= 0 && p.lap < laps && at >= 0.05 - 1e-9 && at <= 0.95 + 1e-9);
+                assert(p.lap >= (laps >= 3 ? 1 : 0) && p.lap < laps && at >= 0.05 - 1e-9 && at <= 0.95 + 1e-9);
             }
     }
     puts("manifest and presets ok");

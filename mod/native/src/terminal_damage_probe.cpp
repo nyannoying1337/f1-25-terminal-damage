@@ -63,7 +63,7 @@
 #pragma clang diagnostic pop
 
 // The addon's version for the log line at load; tests/manifest_presets_test.cpp checks it against swofty.json.
-constexpr const char *addon_version = "0.76.5";
+constexpr const char *addon_version = "0.77.0";
 
 SWOFTY_SETTING(bool, keep_control, true);
 SWOFTY_SETTING(bool, rnd_reliability, true);  // 0.75.6: a team's finished Durability R&D lowers its failure rate (Career)
@@ -97,6 +97,7 @@ SWOFTY_SETTING(std::string_view, gp_fault_type, "random");
 SWOFTY_SETTING(std::string_view, failure_era, "2025");
 SWOFTY_SETTING(bool, engineer_radio, true);
 SWOFTY_SETTING(std::string_view, damage_panel, "auto");
+SWOFTY_SETTING(std::string_view, damage_panel_style, "auto");  // auto: Halo's look while Project Halo is on
 SWOFTY_SETTING(bool, garage_push, true);
 SWOFTY_SETTING(bool, pit_retire_clearance, true);
 SWOFTY_SETTING(bool, ai_terminal_cleanup, true);  // 0.75.8: put AI wrecks the game never removes in their garage (issue #10)
@@ -205,7 +206,9 @@ namespace {
 
 #include "probe/39_test_run.inc"  // the Ctrl+Shift+F4 test run
 
-#include "probe/40_damage_panel.inc"  // the damage panel overlay
+#include "probe/40_damage_panel.inc"  // what the damage panel shows, its overlay
+
+#include "probe/40b_native_panel.inc"  // the damage panel in the game's own HUD
 
 #include "probe/41_events_udp.inc"  // session events, player speed
 

@@ -32,6 +32,7 @@ uint64_t on_update_vehicle(void *system, uint8_t vehicle)
             !player_has_moved.load())
             read_game_speed(car);
         susp::game_thread(car);
+        read_game_suspension(car);
         sample_throttle(car);
         register_fault(car);
         slow_shift_tick(car);

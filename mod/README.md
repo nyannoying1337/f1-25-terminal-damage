@@ -4,6 +4,12 @@ When your car breaks, F1 25 normally takes it away from you on the spot. With Te
 with the failure like a real driver: limp on, pull over or bring it to your box. On top of that come realistic
 mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA rules and garage repairs.
 
+## New in 0.77
+
+- **The damage panel is part of the game's HUD now**, in two looks: the game's own and Project Halo's. It names the broken part and shows in colour how bad it is. Move and resize it in the game's HUD customisation (see The HUD).
+- **Random failures are spread out.** None in the first 90 seconds, then evenly over the race, and never two AI cars at once.
+- **Works together with Contact Physics:** its suspension damage shows on the panel.
+
 ## New in 0.76
 
 - **Suspension damage, rebuilt** (experimental option): how hard you hit decides it, no dice or timers. A light hit bends a corner, a medium one damages it (kerbs can then crack it), a heavy one breaks it, a very heavy one destroys it. Nose and wing crashes count too (see Suspension damage from hits).
@@ -63,7 +69,7 @@ mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA 
 
 ## Quick start
 
-1. Steam version of F1 25 with Swofty Launcher 1.8.36 or newer. Install Terminal Damage from the Addon Browser, then restart the game.
+1. Steam version of F1 25 with Swofty Launcher 1.9.57 or newer. Install Terminal Damage from the Addon Browser, then restart the game.
 2. In the game's own settings (Damage Settings) put **Car Damage** and **Car Damage Rate** on **Simulation** (see Game settings below).
 3. A one-time message on the main menu points you to the preset. **Realistic** is the default: nothing else to set up.
 4. Want it easier or harder? In the game: ADDON SETTINGS, Terminal Damage, **Preset**. Every option has a description there.
@@ -78,7 +84,7 @@ Terminal Damage is built and tested with the game's own damage on **Simulation**
 - **Car Damage: Simulation.** The game decides how much damage a crash does, and the limping, the broken corners, STOP THE CAR and the terminal damage rules all work on that damage. With Off there is no crash damage, so none of it can happen.
 - **Car Damage Rate: Simulation.** How fast damage builds up.
 - Reduced and Standard are not tested. If you use them and something looks wrong, tell me what you set.
-- The random failures of *Mechanical failures in Grand Prix* are the addon's own (Realistic is the default). They come in races and sprints, not in practice or qualifying; the *Failure season* sets the real rates they follow.
+- The random failures of *Mechanical failures in Grand Prix* are the addon's own (Realistic is the default). They come in races and sprints, not in practice or qualifying; never in the first 90 seconds of driving, then evenly over the race; the *Failure season* sets the real rates they follow.
 - **Player Faults (Fault Frequency, Fault Types)** are on the same page. Leave them as they are: Off and Low work. In Career the addon ignores them, because it plans your failures and faults itself. In Grand Prix and custom races Off is the cleanest, since a higher Fault Frequency lets the game add its own faults on top of yours.
 
 ## Presets
@@ -92,16 +98,16 @@ Picked in the game: reopen ADDON SETTINGS to see the changed options. Picked in 
 
 ## The HUD
 
-![Damage status panel: the six tiles, the colours and examples](https://raw.githubusercontent.com/nyannoying1337/f1-25-terminal-damage/main/docs/damage-panel.png)
+![Damage status panel: both looks: nothing wrong, one problem, three problems, every part](https://raw.githubusercontent.com/nyannoying1337/f1-25-terminal-damage/main/docs/damage-panel.png)
 
-**Damage status panel** (option *Damage status panel*): tiles at the top right of the race HUD, under the lap times. The header shows CAR and the worst state: OK, CHECK (yellow), WARNING (orange) or FAILURE (red); from orange on, the panel's edge glows in that colour.
+**Damage status panel** (option *Damage status panel*): shows at the top right of the race HUD, under the lap times, which part of your car is broken and by its colour how badly. The game draws it as a part of its own HUD: move it, resize it or turn it off in the game's HUD customisation, where it is called Car Status.
 
-- **Six tiles:** engine, ERS, gearbox, brakes, suspension and power, each coloured by how bad it is.
-- **Yellow:** an early sign, such as a gearbox starting to wear, or a bent corner.
-- **Orange:** a fault is active: less power, slow shifts, a lost gear, brake trouble or a weakened corner.
-- **Red:** the part is out, a corner is broken, or you are limping.
-- **The label under a tile:** OUT (failed), -15% (power lost), CUTS (power cutting in and out), x6 (shifts 6 times slower), NO 3 (3rd gear lost), -40% (rear braking lost; + means the rear brakes grab), FL, FRONT or ALL (which corners), LIMP (crawling on a broken corner).
-- **Auto** (default) shows only the tiles with a problem, so nothing is shown while all is fine. **Always on track** shows all six, **Off** none. The panel goes away once your race is over.
+- **Six parts:** engine, ERS, gearbox, brakes, suspension and power. Broken parts are listed by name, the worst first.
+- **Yellow (CHECK):** an early sign, such as a gearbox starting to wear, or a bent corner.
+- **Orange (WARNING):** a fault is active: less power, slow shifts, a lost gear, brake trouble or a weakened corner.
+- **Red (FAILURE):** the part is out, a corner is broken, or you are limping.
+- **Auto** (default) shows the panel only while something is wrong. **Always on track** also shows all six parts as icons, **Off** none. The panel goes away once your race is over.
+- **Two looks** (option *Damage status panel: look*): one like the game's own HUD and one like Project Halo. Auto uses Project Halo's look while that addon is on.
 
 **Messages** in the middle of the screen tell you what happened and what to do next: SUSPENSION DAMAGE, BROKEN FRONT CORNER, WHEEL LOST, MECHANICAL FAILURE, BRAKE FAILURE, HEAVY DAMAGE, STOP THE CAR, BOX BOX, DISQUALIFIED, CAR WITHDRAWN, CORNER REPAIR, CAR REPAIRED and more. Messages titled ENGINEER give advice, for example "the rear brakes are grabbing, bias forward".
 
@@ -166,6 +172,7 @@ Turn on *Suspension damage from hits (experimental)*, then restart the game.
 - The messages say what you feel and what to do: bent, damaged, cracked, broken.
 - Shown on the damage panel and the game's damage MFD page; repaired in the practice and qualifying garage; undone by a flashback.
 - **Using Heavier Damage?** They work together: while this option is on, the game's own suspension damage stays at stock on the cars it covers (your car; every car with the AI option), so Heavier Damage's *Suspension & wheel damage* does not add up with it. Heavier Damage's wing damage and its other settings stay.
+- **Using Contact Physics?** They work together: Contact Physics damages the suspension itself, the panel shows it, and a broken corner is handled like any other crash. Leave this option off with it (the default): with both on, each adds its own damage.
 - *Suspension damage for AI cars* is a separate experimental option.
 
 ## Something not working?

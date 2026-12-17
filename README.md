@@ -6,7 +6,7 @@ mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA 
 
 **Download:** install it from the Addon Browser in the Swofty Launcher, or get the zip from [Releases](../../releases) and import it.
 
-![Damage status panel: the six tiles, the colours and examples](docs/damage-panel.png)
+![Damage status panel: both looks: nothing wrong, one problem, three problems, every part](docs/damage-panel.png)
 
 ## 0.75 beta
 
@@ -19,7 +19,8 @@ mechanical failures with warning signs, a damage HUD, engineer radio calls, FIA 
   that the game never removes is put in its garage after two minutes on the track (30 seconds in the pit lane).
 - **Game settings:** the addon is built and tested with the game's own *Car Damage* and *Car Damage Rate* (Damage
   Settings) on **Simulation**.
-- **Damage status panel** at the top right of the race HUD, and **engineer radio** calls with the game's own voice lines.
+- **Damage status panel** in the race HUD (since 0.77 drawn by the game itself, in two looks: the game's own and Project
+  Halo's), and **engineer radio** calls with the game's own voice lines.
 - **Crashes:** one broken corner, front or rear, may let the car crawl on; heavy aero or body damage keeps the drive
   and calls you in. **FIA rules:** in a race a car on a broken corner must stop; pit by the end of the next lap after a
   scripted failure or heavy damage.
@@ -53,6 +54,8 @@ The DLL lands in `mod/native/`. Zip the contents of the `mod` folder (swofty.jso
 The source is one translation unit: `mod/native/src/terminal_damage_probe.cpp` holds the settings and the ordered list of
 includes, the topic files are in `mod/native/src/probe/`, and the pure modules (failure model, team rates, presets, ...) are
 the other headers in `mod/native/src/`.
+
+The damage panel's HUD archives (`mod/erp/td_*`) come from `tools/native_hud/build.py mod`, which reads the game's own files.
 
 ## Tests
 

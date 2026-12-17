@@ -235,6 +235,35 @@ uint32_t corner_states(uintptr_t car, bool &ok)
     ok = owner && wheel_state_get;
     return ok ? wheel_state_get(reinterpret_cast<void *>(owner)) : 0;
 }
+// How bad the game's own damage D of a corner is, as a share of its wheel detach limit W: 0 fine, 1 bent, 2 weakened,
+// 3 broken (D past W: the wheel comes off). Light scrapes stay below the first step.
+uint32_t game_corner_level(float share)
+{
+    return !std::isfinite(share) ? 0u : share >= 1.0f ? 3u : share >= 0.7f ? 2u : share >= 0.35f ? 1u : 0u;
+}
+// Game thread, 10 times a second. D per corner (component +0x130, RL RR FL FR) rises by the game's own hits and by other
+// addons: Contact Physics adds car-to-car hits, hard landings and broken rear corners there, whether this addon's model
+// runs or not. Until 0.77 the panel showed such a corner only once the game reported the car terminally damaged.
+void read_game_suspension(uintptr_t car)
+{
+    static uint64_t next = 0;
+    uint64_t now = GetTickCount64();
+    if (now < next)
+        return;
+    next = now + 100;
+    uintptr_t owner = suspension_damage_of(car);
+    uint32_t a = 0, b = 0, view = 0;
+    float d[4] = {};
+    if (owner && guarded_read(owner + 0x58, a) && guarded_read(owner + 0x60, b) && guarded_copy(owner + 0x130, d, sizeof d)) {
+        float limit = std::bit_cast<float>(a ^ b);  // XOR-keyed, 1.0 in the shipping game
+        if (std::isfinite(limit) && limit > 0.01f && limit < 1000.0f)
+            for (int i = 0; i < 4; ++i)
+                view |= game_corner_level(d[i] / limit) << (2 * i);
+    }
+    if (game_corner_view.exchange(view) != view)
+        swofty::log("[td-probe] suspension: the game's own damage RL %.2f RR %.2f FL %.2f FR %.2f (1.0 = the wheel comes "
+                    "off)", double(d[0]), double(d[1]), double(d[2]), double(d[3]));
+}
 // Debug override of a dice roll: "success" passes whenever there is a chance at all, "fail" never passes.
 unsigned forced_roll(std::string_view mode, unsigned chance, unsigned roll)
 {

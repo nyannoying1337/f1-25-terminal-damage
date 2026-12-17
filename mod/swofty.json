@@ -2,24 +2,21 @@
   "schema_version": 1,
   "id": "nick.terminal-damage-probe",
   "name": "Terminal Damage",
-  "version": "0.76.5",
+  "version": "0.77.0",
   "author": "nyannoying",
   "description": "Beta. A broken car is no longer taken away: limp on, pull over or bring it in. Realistic failures with warning signs, a damage HUD, engineer radio, FIA rules, garage repairs and presets. Experimental and off by default: suspension damage from hits.",
   "license": "LicenseRef-Terminal-Damage-Attribution-1.0",
   "homepage": "https://github.com/nyannoying1337/f1-25-terminal-damage",
   "repository": "https://github.com/nyannoying1337/f1-25-terminal-damage",
   "icon": "icon.png",
-  "kind": [
-    "native",
-    "files"
-  ],
+  "kind": ["erp", "text", "native", "files"],
   "category": "utility",
   "compat": {
     "game": "f1_25",
     "game_builds": [
       ">=25251167"
     ],
-    "launcher": ">=1.8.36",
+    "launcher": ">=1.9.57",
     "platforms": [
       "steam"
     ]
@@ -27,7 +24,7 @@
   "requires": [
     {
       "id": "swofty.core",
-      "version": ">=0.1.0"
+      "version": ">=0.2.13"
     }
   ],
   "experimental_features": [
@@ -163,11 +160,24 @@
       "id": "damage_panel",
       "type": "choice",
       "label": "Damage status panel",
-      "description": "Icon tiles at the top right of the race HUD: engine, ERS, gearbox, brakes, suspension (with the corner, e.g. FL) and power, yellow, orange or red by how bad. Auto: only what is wrong. Always: all six on track. Off: none.",
+      "description": "Shows in the race HUD which part is broken, yellow, orange or red by how bad. Auto: only while something is wrong. Always: with all six parts on track. Off: none. Move and scale it in the game's HUD editor (Car Status).",
       "values": [
         {"value": "auto", "label": "Auto"},
         {"value": "always", "label": "Always on track"},
         {"value": "off", "label": "Off"}
+      ],
+      "default": "auto",
+      "binds": "native"
+    },
+    {
+      "id": "damage_panel_style",
+      "type": "choice",
+      "label": "Damage status panel: look",
+      "description": "Auto: the look of Project Halo while that addon is on, else the look of the game's own HUD.",
+      "values": [
+        {"value": "auto", "label": "Auto"},
+        {"value": "game", "label": "Game HUD"},
+        {"value": "halo", "label": "Project Halo"}
       ],
       "default": "auto",
       "binds": "native"
@@ -477,8 +487,12 @@
     }
   ],
   "operations": {
+    "erp": [
+      "erp/td_hud.json"
+    ],
     "assets": [
-      "ops/radio-probe-assets.json"
+      "ops/radio-probe-assets.json",
+      "assets/text.json"
     ],
     "native": [
       {

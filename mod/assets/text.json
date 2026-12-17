@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "ops": [
+    { "op": "lang.set", "language": "*", "key": "lng_hud_component_terminal_damage", "value": "Car Status" }
+  ]
+}
